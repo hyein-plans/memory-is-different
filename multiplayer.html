@@ -143,7 +143,7 @@ function render(){
  $("roomTag").textContent="방 코드 "+roomCode;$("peopleCount").textContent=people().length+" / 6";
  const list=$("people");list.innerHTML="";const ready=progressSet();for(const p of people()){const d=document.createElement("div");d.className="person";const a=document.createElement("span");a.textContent=p.name+(p.id===myId?" · 나":"")+(p.id===state.hostId?" ★":"");const b=document.createElement("span");b.textContent=state.phase==="lobby"?"접속 중":state.phase==="vote"?(state.voted||[]).includes(p.id)?"투표 완료":"선택 중":ready.has(p.id)?"준비 완료":"대기 중";d.append(a,b);list.append(d)}
  const total=people().length,done=ready.size;const voted=Array.isArray(state.voted)?state.voted:Object.keys(state.votes||{});
- $("progress").textContent=state.phase==="vote"?"투표 "+(state.voted||[]).length+" / "+total:state.phase==="lobby"?"최소 3명이 모여야 시작할 수 있어":state.phase==="result"?"이번 판이 끝났어.":"준비 "+done+" / "+total;
+ $("progress").textContent=state.phase==="vote"?"투표 "+voted.length+" / "+total:state.phase==="lobby"?"최소 3명이 모여야 시작할 수 있어":state.phase==="result"?"이번 판이 끝났어.":"준비 "+done+" / "+total;
  $("chatText").disabled=!canChat();$("chatSend").disabled=!canChat();$("chatText").placeholder=canChat()?"기억에 대해 이야기해봐":"대화 단계에서 채팅 가능";
  renderMessages();
  const box=$("mainContent"),controls=$("controls");box.innerHTML="";controls.innerHTML="";
@@ -247,7 +247,16 @@ function attachHost(c){
    }
    hostCommand(c.peer,msg);
  });
- c.on("close",()=>{peers.delete(c.peer);if(!state)return;if(state.phase==="lobby"){state.players=state.players.filter(p=>p.id!==c.peer);pushState()}else{setStatus("참가자가 연결을 끊었어. 진행을 멈추고 새 방에서 다시 시작해야 해.","warn");}});
+ c.on("close",()=>{peers.delete(c.peer);if(!state)return;
+   const left=state.players.find(p=>p.id===c.peer);if(!left)return;
+   state.players=state.players.filter(p=>p.id!==c.peer);
+   if(state.phase!=="lobby"){
+     state.phase="lobby";state.ready=[];state.votes={};state.result=null;state.dealt={};myCards=[];
+     state.chat.push({name:"안내",text:left.name+" 님이 연결을 끊어 진행 중이던 판을 종료했어. 남은 사람들과 다시 시작할 수 있어."});
+     setStatus("참가자가 연결을 끊어 대기실로 돌아왔어.","warn");
+   }
+   pushState();
+ });
  c.on("error",()=>{setStatus("일부 참가자 연결에 문제가 생겼어.","warn")});
 }
 function configurePeer(p){
