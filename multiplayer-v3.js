@@ -5,26 +5,46 @@ const VERSION="v3";
 const PHASES=["lobby","memory1","talk1","fact1","memory2","talk2","fact2","fact3","finalTalk","vote","result"];
 const STEPS={lobby:"대기실",memory1:"기억 1 확인",talk1:"기억 1 비교",fact1:"FACT 01",memory2:"기억 2 확인",talk2:"기억 2 비교",fact2:"FACT 02",fact3:"FACT 03",finalTalk:"최종 대화",vote:"최종 투표",result:"결과"};
 const NEXT={memory1:"talk1",talk1:"fact1",fact1:"memory2",memory2:"talk2",talk2:"fact2",fact2:"fact3",fact3:"finalTalk",finalTalk:"vote"};
-const NEXT_LABEL={memory1:"첫 번째 기억을 서로 비교하는 시간",talk1:"첫 번째 단서 공개 · 파티 사진",fact1:"두 번째 기억 확인",memory2:"두 번째 기억을 서로 비교하는 시간",talk2:"두 번째 단서 공개 · 두 소리",fact2:"세 번째 단서 공개 · 은색 쟁반",fact3:"세 단서를 함께 비교하는 최종 대화",finalTalk:"최종 투표"};
+const NEXT_LABEL={memory1:"첫 번째 목격담을 비교하는 시간",talk1:"첫 번째 단서 · 접힌 파티 사진",fact1:"두 번째 기억 확인",memory2:"두 번째 기억을 서로 비교하는 시간",talk2:"두 번째 단서 · 두 번의 금속음",fact2:"마지막 단서 · 창가의 기록",fact3:"모든 기억과 단서를 비교하는 최종 대화",finalTalk:"최종 투표"};
 const ART={jar:"assets/memory/star-candy-jar.webp?v=hd2",cake:"assets/memory/red-ribbon-cake-box.webp?v=hd2",bell:"assets/memory/handbell.webp?v=hd2",glass:"assets/memory/glass-and-spoon.webp?v=hd2",party:"assets/hero/star-candy-party.webp?v=hd2",tray:"assets/memory/silver-tray.webp?v=hd2",window:"assets/memory/moonlit-window.webp?v=hd2"};
-const CORRUPTED=[{id:"C1",text:"별사탕 병에는 빨간 리본이 묶여 있었다.",img:ART.window},{id:"C2",text:"사진을 찍기 전에 종이 두 번 울렸다.",img:ART.bell}];
+// Cards are testimony, not verified evidence. Only ONE player gets both contaminated memories.
+// Neutral artwork must never certify a testimony's disputed claim.
+const CORRUPTED=[
+ {id:"C1",title:"비슷했던 두 리본",text:"파티가 시작되기 전 별사탕 병을 가까이서 본 기억이 나. 병에는 빨간 리본이 묶여 있었고, 케이크 상자에도 비슷한 리본이 있었던 것 같아. 두 물건을 나란히 봤던 장면은 분명해.",img:ART.window},
+ {id:"C2",title:"두 번째 종소리",text:"파티가 끝나갈 무렵 작은 종이 울렸어. 조금 뒤 똑같은 종소리가 또 들렸고, 그 무렵 조명이 어두워졌지. 나는 두 번 다 종이 울렸다고 기억해.",img:ART.party}
+];
 const NORMAL=[
-{id:"N1",text:"케이크 상자에는 빨간 리본이 묶여 있었다.",img:ART.cake},
-{id:"N2",text:"별사탕 병은 은색 쟁반 위에 놓여 있었다.",img:ART.jar},
-{id:"N3",text:"종소리를 한 번 들은 뒤 비슷한 금속음을 한 번 더 들었다.",img:ART.glass},
-{id:"N4",text:"사진을 찍은 뒤 은색 쟁반이 창가 쪽으로 옮겨졌다.",img:ART.tray},
-{id:"N5",text:"별사탕 병의 리본은 파란색이었다.",img:ART.jar},
-{id:"N6",text:"사진을 찍고 난 뒤 테이블 위에는 별사탕 병이 보이지 않았다.",img:ART.party},
-{id:"N7",text:"창가에서 별사탕 병이 발견됐다.",img:ART.party},
-{id:"N8",text:"발견된 별사탕 병도 은색 쟁반 위에 놓여 있었다.",img:ART.tray},
-{id:"N9",text:"사진을 찍을 때 케이크 상자는 테이블 위에 있었다.",img:ART.cake},
-{id:"N10",text:"파티 조명이 잠깐 보랏빛으로 어두워졌다.",img:ART.party}
+ {id:"N1",title:"케이크가 도착했을 때",text:"케이크가 도착했을 때 나는 테이블 옆에 있었어. 빨간 리본이 묶인 상자를 별사탕 병 옆에 내려놓았던 게 기억나.",img:ART.cake},
+ {id:"N2",title:"파란 리본",text:"파티가 시작되기 전 별사탕 병을 가까이서 봤어. 병에는 가느다란 파란 리본이 묶여 있었지.",img:ART.window},
+ {id:"N3",title:"첫 번째 종소리",text:"파티가 끝나갈 무렵 작은 종소리를 한 번 들었어. 뒤이어 비슷한 금속성 소리가 또 났지만, 두 번째 소리가 어디서 났는지는 보지 못했어.",img:ART.party},
+ {id:"N4",title:"유리잔 옆에서",text:"종소리가 들릴 무렵 누군가 테이블을 정리하고 있었어. 그 근처에는 유리잔과 작은 숟가락이 놓여 있었지. 소리가 난 순간은 보지 못했어.",img:ART.glass},
+ {id:"N5",title:"은색 쟁반",text:"파티 도중 별사탕 병이 은색 쟁반 위에 놓여 있는 걸 봤어. 쟁반에는 작은 유리잔도 함께 있었지.",img:ART.tray},
+ {id:"N6",title:"어두워진 정원",text:"조명이 잠깐 어두워졌을 때 나는 케이크 상자 근처에 있었어. 테이블 쪽에서 누군가 움직이는 기척이 났지만 누구인지는 알 수 없었어.",img:ART.party},
+ {id:"N7",title:"사라진 자리",text:"조명이 다시 밝아졌을 때 테이블 한가운데를 봤어. 조금 전까지 보이던 별사탕 병이 없어서 누가 가져간 줄 알았지.",img:ART.party},
+ {id:"N8",title:"창가의 그림자",text:"정원이 어두워진 사이 창가 쪽에서 움직이는 그림자를 봤어. 누구인지, 무엇을 들고 있었는지는 알아보지 못했어.",img:ART.window},
+ {id:"N9",title:"움직인 쟁반",text:"파티가 끝나갈 무렵 은색 쟁반이 테이블에서 창가 쪽으로 옮겨졌어. 누가 옮겼는지는 보지 못했지만, 처음 있던 자리는 비었어.",img:ART.tray},
+ {id:"N10",title:"다시 발견된 병",text:"사라졌던 별사탕 병을 창가에서 발견했어. 병은 은색 쟁반 위에 놓여 있었고, 주변에 깨지거나 흩어진 것은 없었어.",img:ART.window}
+];
+const STORY=[
+ "어젯밤, 작은 정원에서 별빛 파티가 열렸어. 테이블 한가운데에는 반짝이는 별사탕 병이 놓여 있었지.",
+ "파티가 끝나갈 무렵 금속성 소리가 들렸고, 잠시 조명이 어두워졌어. 다시 불이 켜졌을 때 별사탕 병이 사라져 있었지.",
+ "병은 얼마 뒤 창가에서 발견됐지만, 누가 옮겼는지는 아무도 확실하게 말하지 못했어. 서로의 기억을 맞춰보니, 어딘가 설명이 맞지 않았어."
+];
+const RULES=[
+ "한 사람만 서로 다른 장면이 섞인 기억 두 개를 받아. 당사자도 자신이 그 사람인지 몰라.",
+ "기억은 본인만 볼 수 있어. 기억을 그대로 말하거나, 일부를 숨기거나, 거짓말해도 괜찮아.",
+ "단서 세 개를 차례로 확인하고 마지막에 기억이 뒤섞인 사람 한 명을 지목해. 거짓말을 했다는 이유만으로 정답이 되진 않아."
 ];
 const FACTS=[
-{key:"fact1",title:"FACT 01 · 남아 있던 파티 사진",text:"사진 속 별사탕 병은 파란 리본, 옆 케이크 상자는 빨간 리본이야.",img:"assets/facts/fact-01-party-photo.webp?v=hd2"},
-{key:"fact2",title:"FACT 02 · 파티 영상 속 소리",text:"손종이 한 번 울리고, 뒤이어 숟가락이 유리잔에 부딪히는 비슷한 소리가 한 번 났어.",img:"assets/facts/fact-02-sound.webp?v=hd2"},
-{key:"fact3",title:"FACT 03 · 창가의 은색 쟁반",text:"사진을 찍은 뒤 은색 쟁반이 창가로 옮겨졌고, 별사탕 병도 그 쟁반 위에서 발견됐어.",img:ART.tray}
+ {key:"fact1",title:"FACT 01 · 접힌 파티 사진",text:"파티가 끝나기 전에 찍힌 사진이야. 케이크 상자와 별사탕 병이 함께 보이지만, 사진이 접혀 리본이 묶인 부분은 확인하기 어려워. 보이는 장면만으로 누구의 기억이 맞는지 단정할 수 없어.",img:"assets/facts/fact-01-party-photo.webp?v=hd2",obscured:true,tag:"접힌 사진 · 리본 부분 판독 불가"},
+ {key:"fact2",title:"FACT 02 · 남은 소리 기록",text:"파티 영상에는 짧은 금속성 소리가 두 차례 남아 있어. 하지만 소리가 난 물건은 화면 밖이라 보이지 않아. 두 번 들린 소리가 같은 물건에서 났는지는 아직 몰라.",img:"assets/facts/fact-02-sound.webp?v=hd2",obscured:true,tag:"음원 일부만 남음 · 소리의 출처 미확인"},
+ {key:"fact3",title:"FACT 03 · 창가에서 찾은 기록",text:"창가의 은색 쟁반 위에는 파란 리본이 묶인 별사탕 병, 유리잔, 작은 숟가락이 있었어. 쟁반 옆에는 케이크 상자의 빨간 리본 조각도 남아 있었지. 파티 영상의 뒤쪽 장면에는 누군가 손종을 한 번 울리는 모습만 확인돼.",img:ART.tray,tag:"마지막 확인 기록 · 서로 다른 증거를 연결해봐"}
 ];
+const TALK_PROMPTS={
+ talk1:"각자 어떤 장면을 봤는지 물어봐. 언제, 어디서 봤는지를 확인하면 좋아.",
+ talk2:"사진은 무엇을 보여주고, 무엇을 가리고 있을까? 기억과 추측을 나눠 이야기해봐.",
+ finalTalk:"세 단서를 연결해봐. 기억이 어긋난 사람은 누구일까? 의심하는 이유도 함께 이야기해봐."
+};
 const storeKey=c=>"memory-different-"+VERSION+"-"+c;
 const randBytes=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x.toString(16).padStart(2,"0")).join("");
 const codeFrom=v=>String(v||"").trim().toUpperCase().replace(/[^A-F0-9]/g,"").slice(0,8);
