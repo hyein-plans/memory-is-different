@@ -97,7 +97,7 @@ function node(tag,className="",txt){const e=document.createElement(tag);if(class
 function button(text,action,style="primary"){const b=node("button","btn "+style,text);b.type="button";b.addEventListener("click",action);return b}
 function section(label,title,subtitle){$("stage").textContent=label;$("title").textContent=title;$("description").textContent=subtitle}
 function clickableImage(url,alt,cls){const b=node("button","imageZoom");b.type="button";b.setAttribute("aria-label",alt+" · 크게 보기");const img=node("img",cls);img.src=url;img.alt=alt;img.loading="lazy";b.append(img);b.addEventListener("click",()=>openImage(url,alt));return b}
-function openImage(src,alt,obscured=false){$("zoomImg").src=src;$("zoomImg").alt=alt;$("zoomCaption").textContent=alt;$("zoomImg").className=obscured?"evidenceBlur":"";$("zoom").showModal()}
+function openImage(src,alt,obscured=false){$("zoomImg").src=src;$("zoomImg").alt=alt;$("zoomCaption").textContent=alt;$("zoomImg").className=obscured?"evidenceBlur":"";$("zoomMask").hidden=!obscured;$("zoom").showModal()}
 function evidenceImage(f){
  // Early evidence is intentionally incomplete, including the enlarged image.
  // Do not uncover its illustration when clicked: the written record is authoritative.
