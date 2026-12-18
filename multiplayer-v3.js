@@ -250,6 +250,14 @@ function onPeerError(e){
     const old=peer;peer=null;try{old?.destroy()}catch(e){}
     clearTimeout(hostRestoreTimer);hostRestoreTimer=setTimeout(()=>createRestoredPeer(),2000+hostRestoreAttempts*500);return;
   }
+  if(["network","socket-error","socket-closed","server-error"].includes(type)&&state){
+    if(hostRestoreAttempts>=12){status("연결이 반복해서 실패했어. 안정적인 네트워크로 다시 접속해줘.","warn");return}
+    status("방장 연결에 문제가 생겼어 ("+type+"). 방을 복구할게.","warn");
+    restoringHost=true;
+    const old=peer;peer=null;try{old?.destroy()}catch(e){}
+    clearTimeout(hostRestoreTimer);hostRestoreTimer=setTimeout(()=>createRestoredPeer(),2000);
+    return;
+  }
   if(type==="unavailable-id")status("같은 코드가 아직 사용 중이야. 잠시 후 다시 시도하거나 새 방을 만들어줘.","warn");
   else status("연결 서버 오류 ("+type+"). 네트워크 상태를 확인해줘.","warn");
   return
@@ -258,7 +266,19 @@ function onPeerError(e){
  if(type==="unavailable-id"){status("내 접속 ID가 사용 중이야. 연결을 복구하는 중…","warn");return}
  scheduleReconnect("실시간 연결 서버 오류 ("+type+")");
 }
-function commonPeerEvents(p){p.on("error",onPeerError);p.on("disconnected",()=>{status("연결 서버와 통신이 끊겼어. 재연결을 시도할게.","warn");try{p.reconnect()}catch(e){} });}
+function commonPeerEvents(p){
+ p.on("error",onPeerError);
+ p.on("disconnected",()=>{
+  status("연결 서버와 통신이 끊겼어. 재연결을 시도할게.","warn");
+  try{p.reconnect()}catch(e){}
+  if(host)setTimeout(()=>{
+   if(peer!==p||!p.disconnected||p.destroyed||!state)return;
+   if(hostRestoreAttempts>=12){status("연결 서버 복구가 어려워. 새 방으로 시도해줘.","warn");return}
+   restoringHost=true;peer=null;try{p.destroy()}catch(e){}
+   createRestoredPeer();
+  },10000);
+ });
+}
 function beginHost(){
  if(peer)return;
  code=randBytes(4).toUpperCase();myId=randBytes(16);sessionToken=myId;host=true;
@@ -282,7 +302,7 @@ function createRestoredPeer(){
  hostRestoreAttempts++;
  const p=new Peer(hostPeerId(code));peer=p;commonPeerEvents(p);
  status("기존 방을 복구하고 있어…");
- p.on("open",()=>{restoringHost=false;closeDialog();status("방을 복구했어. 참가자들의 재연결을 기다리고 있어.","good");render();saveSession()});
+ p.on("open",()=>{restoringHost=false;hostRestoreAttempts=0;closeDialog();status("방을 복구했어. 참가자들의 재연결을 기다리고 있어.","good");render();saveSession()});
  p.on("connection",attachHost);
 }
 function attachHost(c){
