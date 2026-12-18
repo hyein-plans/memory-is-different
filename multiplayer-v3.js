@@ -97,9 +97,31 @@ function node(tag,className="",txt){const e=document.createElement(tag);if(class
 function button(text,action,style="primary"){const b=node("button","btn "+style,text);b.type="button";b.addEventListener("click",action);return b}
 function section(label,title,subtitle){$("stage").textContent=label;$("title").textContent=title;$("description").textContent=subtitle}
 function clickableImage(url,alt,cls){const b=node("button","imageZoom");b.type="button";b.setAttribute("aria-label",alt+" · 크게 보기");const img=node("img",cls);img.src=url;img.alt=alt;img.loading="lazy";b.append(img);b.addEventListener("click",()=>openImage(url,alt));return b}
-function openImage(src,alt){$("zoomImg").src=src;$("zoomImg").alt=alt;$("zoomCaption").textContent=alt;$("zoom").showModal()}
-function factUI(f,mini=false){const c=node("div",mini?"factTile":"factFull");c.append(node("h3","",f.title),clickableImage(f.img,f.title+(mini?"":" 이미지"),"factImg"),node("p","",f.text));return c}
-function memoryUI(card,i){const c=node("div","memory");c.append(clickableImage(card.img,"기억 "+(i+1)+" 삽화","memoryImg"));const d=node("div");d.append(node("span","kicker","나의 기억 "+(i+1)),node("p","memoryText",card.text));c.append(d);return c}
+function openImage(src,alt,obscured=false){$("zoomImg").src=src;$("zoomImg").alt=alt;$("zoomCaption").textContent=alt;$("zoomImg").className=obscured?"evidenceBlur":"";$("zoom").showModal()}
+function evidenceImage(f){
+ // Early evidence is intentionally incomplete, including the enlarged image.
+ // Do not uncover its illustration when clicked: the written record is authoritative.
+ const b=node("button","imageZoom"+(f.obscured?" evidenceFrame":""));
+ b.type="button";b.setAttribute("aria-label",f.title+" · "+(f.obscured?"일부를 가린":"확대된")+" 자료 보기");
+ const img=node("img","factImg"+(f.obscured?" evidenceBlur":""));img.src=f.img;img.alt=f.title+" 관련 삽화";img.loading="lazy";
+ b.append(img);
+ if(f.obscured)b.append(node("span","evidenceSeal",f.tag));
+ b.addEventListener("click",()=>openImage(f.img,f.title+" · "+f.tag,f.obscured));
+ return b;
+}
+function factUI(f,mini=false){const c=node("div",mini?"factTile":"factFull");c.append(node("h3","",f.title),evidenceImage(f),node("p","",f.text));if(!mini)c.append(node("p","minor","자료 속 일부가 가려져 있어. 보이는 내용 외에는 확실한 사실로 취급하지 마."));return c}
+function memoryUI(card,i){const c=node("div","memory");c.append(clickableImage(card.img,"기억 "+(i+1)+" 삽화","memoryImg"));const d=node("div");d.append(node("span","kicker","나의 기억 "+(i+1)),node("h3","memoryTitle",card.title||"목격한 장면"),node("p","memoryText",card.text));c.append(d);return c}
+function storyPanel(compact=false){
+ const box=node("div","storyPanel"+(compact?" compact":""));
+ box.append(node("span","kicker","CASE 01 · 사라진 별사탕"),node("h3","","어젯밤, 별빛 파티에서"));
+ STORY.forEach(t=>box.append(node("p","storyPara",t)));
+ return box;
+}
+function rulesPanel(){
+ const box=node("div","rulesPanel");box.append(node("h3","","무엇을 하면 될까?"));
+ RULES.forEach((r,i)=>box.append(node("p","ruleLine",(i+1)+". "+r)));
+ return box;
+}
 function canSend(x){return Boolean(x&&x.open)}
 function transmit(c,m){try{if(canSend(c))c.send(m)}catch(e){console.warn(e)}}
 function sendTo(id,data){if(id===myId){if(data.type==="cards"){myCards=data.cards;saveSession()}return}transmit(connections.get(id),data)}
@@ -148,7 +170,8 @@ function render(){
  const body=$("content"),actions=$("actions");body.replaceChildren();actions.replaceChildren();
  const phase=state.phase;const total=state.players.length;
  if(phase==="lobby"){
-  section("WAITING ROOM","파티에 모이는 중","친구가 모일 때까지 대기실에서 자유롭게 이야기해봐.");
+  section("WAITING ROOM","사라진 별사탕","함께 파티에 모인 사람들이 모두 자신의 기억을 진실이라고 믿고 있어. 먼저 사건과 규칙을 읽고, 친구들과 이야기해봐.");
+  body.append(storyPanel(),rulesPanel());
   const div=node("div","invite");div.append(node("b","","친구 초대하기"));
   const link=node("input","shareField");link.readOnly=true;link.value=location.origin+location.pathname+"?room="+code;link.setAttribute("aria-label","초대 링크");div.append(link);
   div.append(node("p","minor","방 코드 "+code+" · 링크를 보내거나 코드만 알려줘. 방장은 이 화면을 열어둬야 해."));
@@ -157,13 +180,15 @@ function render(){
   if(host){const b=button("게임 시작 · "+total+"명",()=>emit({type:"start"}));b.disabled=total<3||total>6||state.players.some(p=>p.online===false);actions.append(b)}
  }else if(phase==="memory1"||phase==="memory2"){
   const second=phase==="memory2";
-  section(second?"MEMORY 02":"MEMORY 01",second?"두 번째 기억을 확인해":"첫 번째 기억이 도착했어","그림은 기억을 떠올리기 위한 삽화야. 정확한 내용은 카드의 문장으로 비교해. 이미지를 누르면 크게 볼 수 있어.");
+  section(second?"MEMORY 02":"MEMORY 01",second?"두 번째 기억을 확인해":"첫 번째 목격담을 확인해","이 카드에 적힌 것은 네가 사실이라고 믿는 기억이야. 그대로 말하거나 숨기거나 거짓말해도 돼. 그림은 분위기 삽화이니 문장을 기준으로 이야기해.");
+  if(!second)body.append(storyPanel(true));
   const cards=second?myCards.slice(0,2):myCards.slice(0,1);cards.forEach((card,i)=>body.append(memoryUI(card,i)));
   if(!cards.length)body.append(node("p","minor","비밀 카드를 불러오는 중이야. 연결 상태를 확인해줘."));
   const b=button((state.ready||[]).includes(myId)?"✅ 기억 확인 완료":"기억 확인 완료",()=>emit({type:"ready"}));
   b.disabled=(state.ready||[]).includes(myId)||cards.length<(second?2:1);actions.append(b);
  }else if(["talk1","talk2","finalTalk"].includes(phase)){
-  section(phase==="talk1"?"ROUND 1":phase==="talk2"?"ROUND 2":"FINAL TALK",phase==="talk1"?"첫 번째 기억을 비교해봐":phase==="talk2"?"두 번째 기억까지 비교해봐":"세 가지 단서를 모두 비교해봐","옆의 채팅창에서 의견을 나누거나, 함께 모여 말로 이야기해도 좋아.");
+  section(phase==="talk1"?"ROUND 1":phase==="talk2"?"ROUND 2":"FINAL TALK",phase==="talk1"?"첫 번째 목격담을 비교해봐":phase==="talk2"?"두 번째 기억까지 비교해봐":"세 가지 단서를 모두 비교해봐",TALK_PROMPTS[phase]);
+  body.append(node("p","talkTip","💬 이야기 주제 · "+TALK_PROMPTS[phase]));
   myCards.slice(0,phase==="talk1"?1:2).forEach((card,i)=>body.append(memoryUI(card,i)));
   if(phase==="finalTalk"){
    const wrap=node("div","factGrid");FACTS.forEach(f=>wrap.append(factUI(f,true)));body.append(node("h3","subheading","확인한 단서 3개"),wrap);
@@ -171,11 +196,12 @@ function render(){
   readyButton(phase==="talk1"?"FACT 01 공개 준비":phase==="talk2"?"FACT 02 공개 준비":"투표할 준비 완료");
  }else if(phase.startsWith("fact")){
   const index=Number(phase.slice(-1))-1,f=FACTS[index];
-  section("FACT 0"+(index+1),f.title,"모두에게 같은 단서가 공개됐어. 그림을 누르면 더 크게 볼 수 있어.");
+  section("FACT 0"+(index+1),f.title,index<2?"일부가 가려진 기록이야. 확실히 보이는 사실과 추측을 구분해서 이야기해봐.":"마지막 단서야. 앞선 기억과 비교하되, 누가 오염자인지는 너희가 판단해야 해.");
   body.append(factUI(f));
   readyButton("단서 확인했어");
  }else if(phase==="vote"){
-  section("FINAL VOTE","누구의 기억이 뒤섞였을까?","한 사람에게만 잘못 연결된 기억 2개가 있어. 내 자신도 선택할 수 있어.");
+  section("FINAL VOTE","누구의 기억이 뒤섞였을까?","한 명의 두 기억만 실제 사건과 어긋나 있어. 누군가 거짓말했더라도 그 자체가 정답은 아니야. 자신도 선택할 수 있어.");
+  body.append(node("p","talkTip","마지막으로 서로의 주장과 증거를 비교해봐. 정답을 고르면 변경할 수 없어."));
   const voted=state.voted||Object.keys(state.votes||{});
   if(!voted.includes(myId)){
    const grid=node("div","votes");
@@ -188,8 +214,11 @@ function render(){
   section("RESULT","뒤섞인 기억의 주인은…","이번 파티의 기억을 함께 확인해봐.");
   const result=state.result||{corruptedName:"집계 중",votes:[]};
   body.append(node("h2","winner",result.corruptedName));
-  body.append(node("p","story","오염된 사람의 두 기억은 모두 다른 장면과 뒤섞여 있었어. 별사탕 병에는 파란 리본, 케이크 상자에는 빨간 리본이 묶여 있었고, 손종이 울린 건 한 번뿐이었지."));
-  body.append(node("p","story","별사탕 병은 도난당하지 않았어. 케이크 자리를 만들려고 은색 쟁반을 창가로 옮기는 과정에서 병도 함께 옮겨졌어."));
+  body.append(node("h3","subheading","그날 밤 실제로 일어난 일"));
+  body.append(node("p","story","케이크가 도착했을 때 테이블에는 은색 쟁반과 별사탕 병이 있었어. 별사탕 병의 리본은 파란색, 케이크 상자의 리본은 빨간색이었지."));
+  body.append(node("p","story","파티가 끝나갈 무렵 손종이 한 번 울렸어. 그 뒤에 들린 비슷한 금속음은 숟가락이 유리잔에 닿은 소리였어. 그래서 누군가는 종이 두 번 울린 것으로 기억했지."));
+  body.append(node("p","story","누군가 케이크 자리를 만들려고 은색 쟁반을 창가로 옮겼고, 그 위에 있던 별사탕 병도 함께 이동했어. 병은 도난당하지 않았어. 누가 쟁반을 옮겼는지는 끝내 밝혀지지 않았지만, 그 행동이 이번 기억의 혼란을 만들었어."));
+  body.append(node("p","story","기억이 뒤섞인 사람은 케이크 상자의 빨간 리본을 병의 리본으로, 두 번째 금속음을 종소리로 기억했어. 기억과 달리 거짓말은 누구나 할 수 있었으니, 실제 카드가 오염된 사람을 찾는 게 핵심이야."));
   const votes=node("div","voteResults");(result.votes||[]).forEach(v=>votes.append(node("div","participant",v.from+" → "+v.to)));body.append(votes);
   if(host)actions.append(button("같은 멤버로 다시 플레이",()=>emit({type:"restart"})));
  }
@@ -208,7 +237,13 @@ function handleCommand(id,msg){
  if(msg.type==="vote"&&phase==="vote"&&!state.votes[id]&&state.players.some(p=>p.id===msg.target)){state.votes[id]=msg.target;if(Object.keys(state.votes).length===state.players.length)finish();else push()}
 }
 function deal(){
- const n=state.players.length,normal=shuffled(NORMAL.slice(0,4).concat(shuffled(NORMAL.slice(4)).slice(0,n*2-6))),bad=rand(n);
+ const n=state.players.length;
+ // For all party sizes 3–6, retain a core testimony about ribbon, sound and location.
+ // Remaining cards introduce uncertainty rather than contradictions.
+ const core=[NORMAL[0],NORMAL[2],NORMAL[4],NORMAL[8]];
+ const extras=shuffled(NORMAL.filter(c=>!core.includes(c)));
+ const normal=shuffled(core.concat(extras.slice(0,(n-1)*2-core.length)));
+ const bad=rand(n);
  state.corruptedId=state.players[bad].id;state.dealt={};let k=0;
  state.players.forEach(p=>{state.dealt[p.id]=p.id===state.corruptedId?shuffled(CORRUPTED):[normal[k++],normal[k++]]});
  refreshPrivate();saveSession();
