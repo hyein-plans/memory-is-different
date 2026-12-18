@@ -54,7 +54,7 @@ h1{font-size:38px;letter-spacing:-1px;margin:6px 0 12px}.lead{font-size:17px;lin
 .votegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:22px}.vote{padding:18px;border:2px solid #d5c7b4;border-radius:16px;background:#fffdf8;font-weight:900}.vote.sel{background:#eee9ff;border-color:#897ab5}
 .result-name{font-size:48px;font-weight:950;margin:8px 0 6px}.result-banner{padding:14px 16px;border-radius:16px;margin:14px 0;font-weight:900}.result-banner.win{background:#e7f2e8;border:1px solid #bcd5c1;color:#52775a}.result-banner.lose{background:#f4e7e2;border:1px solid #dfc5ba;color:#805e51}
 .reveal{margin-top:20px;border-top:1px dashed #cdbda8;padding-top:18px}.reveal h3{margin:0 0 12px}.assignments{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.assign{padding:12px;border:1px solid #d9cbbb;border-radius:14px;background:rgba(255,255,255,.55);font-size:13px;line-height:1.5}.assign.corrupted{border-color:#b8add8;background:#f2eeff}.assign b{display:block;margin-bottom:5px}
-.hidden{display:none!important}
+.demo-witnesses{padding:15px;border:1px solid #d5c7e8;background:#f9f6ff;border-radius:17px}.demo-witnesses h3{margin:0 0 6px;font-size:15px}.demo-witnesses .hint{font-size:12px;color:#796a8b;line-height:1.55;margin-bottom:12px}.witness-btn{display:block;width:100%;margin:8px 0;padding:11px 12px;border:1px solid #c9bcdc;border-radius:12px;text-align:left;background:#fff;color:var(--ink);font-weight:800}.witness-btn:disabled{background:#e8e3f2;color:#786c8b;cursor:default}.mode-hint{font-size:12px;color:#8b7c6d;line-height:1.65;margin-top:12px}.mode-line{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.mode-line .pill{background:#f5efff;border-color:#d5c6e5}.hidden{display:none!important}
 @media(max-width:900px){.memory-art{height:220px}.fact-media{aspect-ratio:4/3}.app{grid-template-columns:1fr}.side{display:none}main{padding:18px}.setup-grid,.memory-grid,.play{grid-template-columns:1fr}.steps{grid-template-columns:1fr 1fr}.votegrid{grid-template-columns:1fr 1fr}.assignments{grid-template-columns:1fr}h1{font-size:31px}}
 </style>
 </head>
@@ -83,14 +83,15 @@ h1{font-size:38px;letter-spacing:-1px;margin:6px 0 12px}.lead{font-size:17px;lin
     <div class="step"><b>03 기억 2 + FACT 2</b><br>두 번째 기억까지 더해 다시 추리해.</div>
     <div class="step"><b>04 최종 지목</b><br>기억이 뒤섞인 한 명을 골라.</div>
   </div>
-  <div class="note"><b>현재는 멀티플레이 연결 전 테스트 버전!</b> 다른 플레이어의 준비 상태는 자동으로 시뮬레이션돼. 카드 배분 로직은 실제 3~6인 규칙대로 동작해.</div>
-  <div class="actions"><button class="btn lav" onclick="startGame()">카드 섞고 시작하기</button></div>
+  <div class="note"><b>이 게임은 거짓말 게임이 아니야.</b> 모든 참가자는 자신의 카드에 적힌 기억이 사실이라고 믿고 있어. 서로의 기억을 비교해 뒤섞인 기억의 주인을 찾아봐.</div>
+  <div class="mode-hint"><b>먼저 체험해보려면?</b> '혼자 체험하기'에서는 가상 참가자 두 명의 기억을 직접 들어볼 수 있어. '카드 배분 테스트'에서는 3~6인 랜덤 배분 흐름만 확인할 수 있어. <b>두 모드 모두 실제 멀티플레이가 아니야.</b></div>
+  <div class="actions"><button class="btn soft" onclick="startGame('test')">카드 배분 테스트</button><button class="btn lav" onclick="startGame('solo')">혼자 체험하기 · 3인</button></div>
 </section>
 
 <section id="intro" class="book hidden">
   <div class="kicker">CASE 01</div><h1>사라진 별사탕</h1>
   <div class="lead">어젯밤 열린 작은 별빛 파티. 테이블 한가운데 있던 별사탕 병이 잠시 사라졌다가 창가에서 발견됐어. 그런데 당시 상황을 떠올려보니 사람들의 기억이 조금씩 달라.</div>
-  <div class="status-strip"><span class="pill" id="introCount"></span><span class="pill" id="introCards"></span><span class="pill">오염된 기억의 주인 1명</span></div>
+  <div class="status-strip"><span class="pill" id="introMode"></span><span class="pill" id="introCount"></span><span class="pill" id="introCards"></span><span class="pill">뒤섞인 기억의 주인 1명</span></div>
   <div class="hero"><img src="assets/hero/star-candy-party.webp?v=hd2" alt="달빛 아래 별사탕 파티"></div>
   <div class="note"><b>목표</b> · 네 기억도 정상인지 오염인지 알 수 없어. 사람들의 말을 비교해서 한 명을 찾아봐.</div>
   <div class="actions"><button class="btn" onclick="openMemory1()">첫 번째 기억 확인</button></div>
@@ -106,7 +107,7 @@ h1{font-size:38px;letter-spacing:-1px;margin:6px 0 12px}.lead{font-size:17px;lin
 <section id="talk1" class="hidden">
   <div class="play">
     <div class="chat"><div class="chathead"><span>ROUND 1 · 첫 번째 기억 비교</span><span class="timer" id="timer1">01:30</span></div><div class="messages" id="msgs1"><div class="msg"><b>시스템</b><br><span class="bubble">각자 가진 첫 번째 기억을 비교해봐.</span></div></div><div class="composer"><input id="input1" placeholder="메시지 입력"><button class="btn" onclick="send(1)">보내기</button></div></div>
-    <div class="stack"><div class="mini" id="mini1"></div><div class="ready"><div class="ready-title">FACT 01을 볼 준비가 됐어?</div><div class="ready-desc">전원이 준비되면 동시에 공개돼.</div><div id="ready1"></div><button id="readyBtn1" class="btn lav" style="width:100%;margin-top:12px" onclick="readyUp(1)">나도 준비됐어</button></div></div>
+    <div class="stack"><div class="mini" id="mini1"></div><div id="witnesses1"></div><div class="ready"><div class="ready-title">FACT 01을 볼 준비가 됐어?</div><div class="ready-desc">전원이 준비되면 동시에 공개돼.</div><div id="ready1"></div><button id="readyBtn1" class="btn lav" style="width:100%;margin-top:12px" onclick="readyUp(1)">나도 준비됐어</button></div></div>
   </div>
 </section>
 
@@ -138,7 +139,7 @@ h1{font-size:38px;letter-spacing:-1px;margin:6px 0 12px}.lead{font-size:17px;lin
 <section id="finalTalk" class="hidden">
   <div class="play">
     <div class="chat"><div class="chathead"><span>FINAL TALK · 마지막 비교</span><span class="timer" id="timer3">01:00</span></div><div class="messages" id="msgs3"><div class="msg"><b>시스템</b><br><span class="bubble">두 FACT와 모든 기억을 비교해. 기억이 뒤섞인 사람은 딱 한 명이야.</span></div></div><div class="composer"><input id="input3" placeholder="마지막으로 의견 나누기"><button class="btn" onclick="send(3)">보내기</button></div></div>
-    <div class="stack"><div class="final-talk"><b>최종 체크</b><br>틀린 말을 한 사람을 찾는 게 아니라, <b>실제로 있었던 두 장면을 잘못 연결한 기억</b>을 찾아봐.</div><button class="btn lav" onclick="showVote()">투표하러 가기</button></div>
+    <div class="stack"><div id="witnesses3"></div><div class="final-talk"><b>최종 체크</b><br>틀린 말을 한 사람을 찾는 게 아니라, <b>실제로 있었던 두 장면을 잘못 연결한 기억</b>을 찾아봐.</div><button class="btn lav" onclick="showVote()">투표하러 가기</button></div>
   </div>
 </section>
 
@@ -191,13 +192,14 @@ const extraNormal=[
   {id:'N10',text:'케이크 상자는 사진을 찍을 때까지 테이블 위에 있었다.',img:IMG.cake}
 ];
 
-let playerCount=5,myName='플레이어 1',players=[],assignments=[],corruptedIndex=0,myVote=null,timers={};
+let playerCount=5,myName='플레이어 1',players=[],assignments=[],corruptedIndex=0,myVote=null,timers={},gameMode='test',heard={1:new Set(),2:new Set(),3:new Set()},readyTimeouts=[];
+function escapeHTML(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 
 function shuffle(a){const x=[...a];for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]]}return x}
 function show(id){screens.forEach(s=>document.getElementById(s).classList.add('hidden'));document.getElementById(id).classList.remove('hidden');document.getElementById('crumb').textContent=meta[id][0];document.getElementById('phase').textContent=meta[id][1];window.scrollTo({top:0,behavior:'smooth'})}
 function initCounts(){const w=document.getElementById('counts');w.innerHTML='';[3,4,5,6].forEach(n=>{const b=document.createElement('button');b.className='count'+(n===playerCount?' sel':'');b.textContent=n+'인';b.onclick=()=>{playerCount=n;[...w.children].forEach(x=>x.classList.remove('sel'));b.classList.add('sel')};w.appendChild(b)})}
-function playerName(i){return i===0?myName:'플레이어 '+(i+1)}
-function buildPlayers(){players=Array.from({length:playerCount},(_,i)=>({name:playerName(i)}));const s=document.getElementById('sidePlayers');s.innerHTML='';players.forEach((p,i)=>{const d=document.createElement('div');d.className='player'+(i===0?' me':'');d.innerHTML='<span>'+p.name+'</span>'+(i===0?'<span class="badge">나</span>':'');s.appendChild(d)})}
+function playerName(i){return i===0?myName:(gameMode==='solo'?'참가자 ':'플레이어 ')+(i+1)}
+function buildPlayers(){players=Array.from({length:playerCount},(_,i)=>({name:playerName(i)}));const s=document.getElementById('sidePlayers');s.innerHTML='';players.forEach((p,i)=>{const d=document.createElement('div');d.className='player'+(i===0?' me':'');d.innerHTML='<span>'+escapeHTML(p.name)+'</span>'+(i===0?'<span class="badge">나</span>':'');s.appendChild(d)})}
 function selectNormalCards(){const needed=playerCount*2-2;const extrasNeeded=needed-coreNormal.length;return [...coreNormal,...shuffle(extraNormal).slice(0,Math.max(0,extrasNeeded))]}
 function dealCards(){
   corruptedIndex=Math.floor(Math.random()*playerCount);
@@ -208,10 +210,12 @@ function dealCards(){
   for(let i=0;i<playerCount;i++){if(i===corruptedIndex)continue;assignments[i]=[normals[cursor++],normals[cursor++]]}
   assignments=assignments.map(cards=>shuffle(cards));
 }
-function startGame(){
+function startGame(mode='test'){
+  gameMode=mode==='solo'?'solo':'test';if(gameMode==='solo')playerCount=3;
   const v=document.getElementById('nickname').value.trim();myName=v||'플레이어 1';
   buildPlayers();dealCards();myVote=null;
-  document.getElementById('introCount').textContent=playerCount+'인 플레이';
+  document.getElementById('introMode').textContent=gameMode==='solo'?'혼자 체험 · 가상 참가자':'카드 배분 테스트 · 시뮬레이션';
+  document.getElementById('introCount').textContent=playerCount+'인 구성';
   document.getElementById('introCards').textContent='기억 카드 '+(playerCount*2)+'장';
   document.getElementById('sideNote').innerHTML='<b>'+playerCount+'인 · '+(playerCount*2)+'장</b><br>한 사람에게만 오염 기억 2장이 함께 배분돼 있어.';
   resetRoundUI();show('intro')
@@ -220,30 +224,47 @@ function cardHTML(card,label){return '<div class="memory"><div class="memory-art
 function miniHTML(card,label){return '<div class="mini"><div class="mini-art"><img src="'+card.img+'" alt=""></div><p><b>'+label+'</b><br>'+card.text+'</p></div>'}
 function openMemory1(){document.getElementById('mem1Grid').innerHTML=cardHTML(assignments[0][0],'MEMORY 01');show('mem1')}
 function openMemory2(){document.getElementById('mem2Grid').innerHTML=cardHTML(assignments[0][0],'MEMORY 01')+cardHTML(assignments[0][1],'MEMORY 02');show('mem2')}
+function witnessPanel(n){
+  if(gameMode!=='solo')return '';
+  const index=n===3?2:n;
+  return '<div class="demo-witnesses"><h3>다른 참가자의 기억</h3><div class="hint">가상 참가자의 카드를 한 명씩 열어볼 수 있어. 모두가 진실이라고 믿는 기억이야. '+(n===3?'지금은 두 기억을 다시 확인할 수 있어.':'버튼을 누르면 대화창에 기억이 나타나.')+'</div>'+players.map((p,i)=>i===0?'':'<button type="button" class="witness-btn" id="wit'+n+'_'+i+'" onclick="hearWitness('+n+','+i+')">✦ '+escapeHTML(p.name)+'의 기억 들어보기</button>').join('')+'</div>';
+}
+function hearWitness(n,i){
+  if(gameMode!=='solo'||i<=0||i>=players.length||heard[n].has(i))return;
+  heard[n].add(i);
+  const b=document.getElementById('wit'+n+'_'+i);if(b){b.disabled=true;b.textContent=players[i].name+' · 확인했어';}
+  const cards=n===1?[assignments[i][0]]:n===2?[assignments[i][1]]:assignments[i];
+  const msg=document.createElement('div');msg.className='msg';
+  const name=document.createElement('b');name.textContent=players[i].name+' · 가상 기억';
+  const bubble=document.createElement('span');bubble.className='bubble';bubble.textContent=cards.map((c,j)=>'“'+c.text+'”').join(' / ');
+  msg.append(name,document.createElement('br'),bubble);
+  const area=document.getElementById('msgs'+n);area.appendChild(msg);area.scrollTop=area.scrollHeight;
+}
 function showTalk(n){
-  if(n===1){document.getElementById('mini1').innerHTML=miniHTML(assignments[0][0],'MY MEMORY 01');buildReady(1);show('talk1');startTimer(90,1)}
+  if(n===1){document.getElementById('mini1').innerHTML=miniHTML(assignments[0][0],'MY MEMORY 01');document.getElementById('witnesses1').innerHTML=witnessPanel(1);heard[1]=new Set();buildReady(1);show('talk1');startTimer(90,1)}
   else{
     document.getElementById('round2Stack').innerHTML=miniHTML(assignments[0][0],'MY MEMORY 01')+miniHTML(assignments[0][1],'MY MEMORY 02')+'<div class="mini"><p><b>FACT 01</b><br>병은 파란 리본, 케이크 상자는 빨간 리본.</p></div><div class="ready"><div class="ready-title">FACT 02를 볼 준비가 됐어?</div><div class="ready-desc">전원이 준비되면 동시에 공개돼.</div><div id="ready2"></div><button id="readyBtn2" class="btn lav" style="width:100%;margin-top:12px" onclick="readyUp(2)">나도 준비됐어</button></div>';
-    buildReady(2);show('talk2');startTimer(90,2)
+    document.getElementById('round2Stack').insertAdjacentHTML('afterbegin',witnessPanel(2));heard[2]=new Set();buildReady(2);show('talk2');startTimer(90,2)
   }
 }
 function send(n){const input=document.getElementById('input'+n),t=input.value.trim();if(!t)return;const d=document.createElement('div');d.className='msg';d.innerHTML='<b></b><br><span class="bubble"></span>';d.querySelector('b').textContent=myName;d.querySelector('.bubble').textContent=t;document.getElementById('msgs'+n).appendChild(d);input.value=''}
-function buildReady(n){const w=document.getElementById('ready'+n);if(!w)return;w.innerHTML='';players.forEach((p,i)=>{const r=document.createElement('div');r.className='ready-row';r.id='r'+n+'_'+i;r.innerHTML='<span>'+p.name+'</span><span>대기</span>';w.appendChild(r)});const btn=document.getElementById('readyBtn'+n);if(btn){btn.disabled=false;btn.textContent='나도 준비됐어'}}
-function readyUp(n){const btn=document.getElementById('readyBtn'+n);btn.disabled=true;btn.textContent='다른 플레이어 기다리는 중…';players.forEach((p,i)=>setTimeout(()=>{const r=document.getElementById('r'+n+'_'+i);if(r){r.lastElementChild.textContent='준비 완료';r.lastElementChild.className='ok'}if(i===players.length-1)setTimeout(()=>show(n===1?'fact1':'fact2'),350)},220*(i+1)))}
+function buildReady(n){const w=document.getElementById('ready'+n);if(!w)return;w.innerHTML='';players.forEach((p,i)=>{const r=document.createElement('div');r.className='ready-row';r.id='r'+n+'_'+i;r.innerHTML='<span>'+escapeHTML(p.name)+'</span><span>대기</span>';w.appendChild(r)});const btn=document.getElementById('readyBtn'+n);if(btn){btn.disabled=false;btn.textContent='나도 준비됐어'}}
+function readyUp(n){const btn=document.getElementById('readyBtn'+n);btn.disabled=true;btn.textContent='가상 참가자 준비 상태 확인 중…';players.forEach((p,i)=>{const t=setTimeout(()=>{const r=document.getElementById('r'+n+'_'+i);if(r){r.lastElementChild.textContent='준비 완료 (시뮬레이션)';r.lastElementChild.className='ok'}if(i===players.length-1)readyTimeouts.push(setTimeout(()=>show(n===1?'fact1':'fact2'),350))},220*(i+1));readyTimeouts.push(t)})}
 function startTimer(sec,n){clearInterval(timers[n]);let t=sec;const el=document.getElementById('timer'+n);const tick=()=>{if(!el)return;el.textContent=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');if(t<=0){clearInterval(timers[n]);return}t--};tick();timers[n]=setInterval(tick,1000)}
-function showFinalTalk(){show('finalTalk');startTimer(60,3)}
+function showFinalTalk(){heard[3]=new Set();document.getElementById('witnesses3').innerHTML=witnessPanel(3);show('finalTalk');startTimer(60,3)}
 function showVote(){const g=document.getElementById('votegrid');g.innerHTML='';myVote=null;document.getElementById('voteConfirm').disabled=true;players.forEach((p,i)=>{const b=document.createElement('button');b.className='vote';b.textContent=p.name;b.onclick=()=>{myVote=i;[...g.children].forEach(x=>x.classList.remove('sel'));b.classList.add('sel');document.getElementById('voteConfirm').disabled=false};g.appendChild(b)});show('vote')}
 function showResult(){
+  if(myVote===null)return;
   const correct=players[corruptedIndex].name;
   document.getElementById('resultName').textContent=correct;
   const ok=myVote===corruptedIndex;
-  document.getElementById('myResult').innerHTML='<div class="result-banner '+(ok?'win':'lose')+'">'+(ok?'기억 복구 성공! 정답을 맞혔어.':'이번에는 '+players[myVote].name+'을 골랐어. 다음 판엔 더 잘 섞일지도!')+'</div>';
+  document.getElementById('myResult').innerHTML='<div class="result-banner '+(ok?'win':'lose')+'">'+(ok?'기억 복구 성공! 정답을 맞혔어.':'이번에는 '+escapeHTML(players[myVote].name)+'을 골랐어. 다음 판엔 더 잘 섞일지도!')+'</div>';
   const w=document.getElementById('assignments');w.innerHTML='';
-  players.forEach((p,i)=>{const d=document.createElement('div');d.className='assign'+(i===corruptedIndex?' corrupted':'');d.innerHTML='<b>'+p.name+(i===corruptedIndex?' · 오염 기억':'')+'</b>'+assignments[i].map(c=>'• '+c.text).join('<br>');w.appendChild(d)});
+  players.forEach((p,i)=>{const d=document.createElement('div');d.className='assign'+(i===corruptedIndex?' corrupted':'');d.innerHTML='<b>'+escapeHTML(p.name)+(i===corruptedIndex?' · 오염 기억':'')+'</b>'+assignments[i].map(c=>'• '+escapeHTML(c.text)).join('<br>');w.appendChild(d)});
   show('result')
 }
-function resetRoundUI(){Object.values(timers).forEach(clearInterval);timers={};['msgs1','msgs2','msgs3'].forEach((id,idx)=>{const e=document.getElementById(id);if(e)e.innerHTML='<div class="msg"><b>시스템</b><br><span class="bubble">'+(idx===0?'각자 가진 첫 번째 기억을 비교해봐.':idx===1?'FACT 01과 두 번째 기억까지 함께 비교해봐.':'두 FACT와 모든 기억을 비교해. 기억이 뒤섞인 사람은 딱 한 명이야.')+'</span></div>'})}
-function resetSameSettings(){dealCards();myVote=null;resetRoundUI();document.getElementById('introCount').textContent=playerCount+'인 플레이';document.getElementById('introCards').textContent='기억 카드 '+(playerCount*2)+'장';show('intro')}
+function resetRoundUI(){readyTimeouts.forEach(clearTimeout);readyTimeouts=[];Object.values(timers).forEach(clearInterval);timers={};heard={1:new Set(),2:new Set(),3:new Set()};['msgs1','msgs2','msgs3'].forEach((id,idx)=>{const e=document.getElementById(id);if(e)e.innerHTML='<div class="msg"><b>시스템</b><br><span class="bubble">'+(idx===0?'각자 가진 첫 번째 기억을 비교해봐.':idx===1?'FACT 01과 두 번째 기억까지 함께 비교해봐.':'두 FACT와 모든 기억을 비교해. 기억이 뒤섞인 사람은 딱 한 명이야.')+'</span></div>'})}
+function resetSameSettings(){dealCards();myVote=null;resetRoundUI();document.getElementById('introCount').textContent=playerCount+'인 구성';document.getElementById('introCards').textContent='기억 카드 '+(playerCount*2)+'장';show('intro')}
 function backToSetup(){resetRoundUI();show('guide')}
 initCounts();buildPlayers();show('guide');
 </script>
