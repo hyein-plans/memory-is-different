@@ -51,7 +51,7 @@ button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allow
         </div>
         <div class="card">
           <strong>현재 테스트 방식</strong>
-          <p class="muted">PeerJS의 무료 연결 서버를 이용하는 실시간 P2P 베타야. **방장이 페이지를 닫으면 방도 종료돼.** 접속 환경에 따라 연결이 실패할 수 있으며, 일시적인 끊김을 자동 복구하지는 않아. 개인정보나 민감한 내용은 채팅하지 말아줘.</p>
+          <p class="muted">PeerJS의 무료 연결 서버를 이용하는 실시간 P2P 베타야. 방장이 페이지를 닫으면 방도 종료돼. 접속 환경에 따라 연결이 실패할 수 있으며, 일시적인 끊김을 자동 복구하지는 않아. 개인정보나 민감한 내용은 채팅하지 말아줘.</p>
           <div class="how"><span>① 기억 1</span><span>② 대화/FACT 1</span><span>③ 기억 2</span><span>④ 대화/FACT 2</span><span>⑤ 투표</span></div>
         </div>
       </div>
@@ -128,7 +128,7 @@ function playerOf(id){return people().find(p=>p.id===id)}
 function canChat(){return ["talk1","talk2","finalTalk"].includes(state?.phase)}
 function canSend(x){return Boolean(x&&x.open)}
 function send(c,data){try{if(canSend(c))c.send(data)}catch(e){console.warn("send",e)}}
-function hostSend(id,data){if(id===myId)handleServerMessage(data);else send(peers.get(id),data)}
+function hostSend(id,data){if(id===myId){if(data.type==='cards')myCards=data.cards;return;}send(peers.get(id),data)}
 function broadcast(data){for(const p of people())hostSend(p.id,data)}
 function renderMessages(){const log=$("chatlog");log.innerHTML="";for(const m of (state?.chat||[]).slice(-60)){const line=document.createElement("div");line.className="msg";const name=document.createElement("b");name.textContent=m.name+": ";const t=document.createElement("span");t.textContent=m.text;line.append(name,t);log.append(line)}log.scrollTop=log.scrollHeight}
 function makeBtn(txt,fn,type="primary"){const b=document.createElement("button");b.className="btn "+type;b.textContent=txt;b.addEventListener("click",fn);return b}
@@ -142,7 +142,7 @@ function render(){
  $("setup").classList.add("hidden");$("room").classList.remove("hidden");
  $("roomTag").textContent="방 코드 "+roomCode;$("peopleCount").textContent=people().length+" / 6";
  const list=$("people");list.innerHTML="";const ready=progressSet();for(const p of people()){const d=document.createElement("div");d.className="person";const a=document.createElement("span");a.textContent=p.name+(p.id===myId?" · 나":"")+(p.id===state.hostId?" ★":"");const b=document.createElement("span");b.textContent=state.phase==="lobby"?"접속 중":state.phase==="vote"?(state.voted||[]).includes(p.id)?"투표 완료":"선택 중":ready.has(p.id)?"준비 완료":"대기 중";d.append(a,b);list.append(d)}
- const total=people().length,done=ready.size;
+ const total=people().length,done=ready.size;const voted=Array.isArray(state.voted)?state.voted:Object.keys(state.votes||{});
  $("progress").textContent=state.phase==="vote"?"투표 "+(state.voted||[]).length+" / "+total:state.phase==="lobby"?"최소 3명이 모여야 시작할 수 있어":state.phase==="result"?"이번 판이 끝났어.":"준비 "+done+" / "+total;
  $("chatText").disabled=!canChat();$("chatSend").disabled=!canChat();$("chatText").placeholder=canChat()?"기억에 대해 이야기해봐":"대화 단계에서 채팅 가능";
  renderMessages();
@@ -155,7 +155,7 @@ function render(){
   const field=document.createElement("label");field.className="field";field.textContent="초대 링크";
   const input=document.createElement("input");input.readOnly=true;input.value=link;field.append(input);
   card.append(field,tagText("친구에게 이 링크를 공유하거나 방 코드 "+roomCode+"를 알려줘."));box.append(card);
-  const copy=makeBtn("초대 링크 복사",()=>navigator.clipboard?.writeText(link).then(()=>setStatus("링크를 복사했어!","good")).catch(()=>setStatus("위 링크를 길게 눌러 복사해줘.","warn")),"soft");controls.append(copy);
+  const copy=makeBtn("초대 링크 복사",()=>{if(!navigator.clipboard?.writeText){setStatus("위 링크를 길게 눌러 복사해줘.","warn");return}navigator.clipboard.writeText(link).then(()=>setStatus("링크를 복사했어!","good")).catch(()=>setStatus("위 링크를 길게 눌러 복사해줘.","warn"))},"soft");controls.append(copy);
   if(host){const start=makeBtn("게임 시작",()=>emit({type:"start"}));start.disabled=total<3||total>6;controls.append(start)}
   break;
  }
@@ -181,9 +181,9 @@ function render(){
  case "vote":{
   setSection("FINAL VOTE","누구의 기억이 뒤섞였을까?","투표는 한 번만 할 수 있어. 모두 제출하면 결과가 동시에 공개돼.");
   const votes=document.createElement("div");votes.className="vote-list";let chosen=myVote;
-  if(!state.voted.includes(myId)){for(const p of people()){const b=document.createElement("button");b.className="vote-choice";b.textContent=p.name;b.addEventListener("click",()=>{chosen=p.id;for(const x of votes.children)x.classList.remove("selected");b.classList.add("selected");confirm.disabled=false});votes.append(b)}}
-  box.append(votes);const confirm=makeBtn("투표 확정",()=>{if(chosen)emit({type:"vote",target:chosen})});confirm.disabled=!chosen||state.voted.includes(myId);controls.append(confirm);
-  if(state.voted.includes(myId))box.append(tagText("투표 완료! 다른 참가자의 투표를 기다려줘."));
+  if(!voted.includes(myId)){for(const p of people()){const b=document.createElement("button");b.className="vote-choice";b.textContent=p.name;b.addEventListener("click",()=>{chosen=p.id;for(const x of votes.children)x.classList.remove("selected");b.classList.add("selected");confirm.disabled=false});votes.append(b)}}
+  box.append(votes);const confirm=makeBtn("투표 확정",()=>{if(chosen)emit({type:"vote",target:chosen})});confirm.disabled=!chosen||voted.includes(myId);controls.append(confirm);
+  if(voted.includes(myId))box.append(tagText("투표 완료! 다른 참가자의 투표를 기다려줘."));
   break;
  }
  case "result":{
