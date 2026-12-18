@@ -98,7 +98,8 @@ function renderChat(){
  log.replaceChildren(...rows.map(chatMessage));
  if(nearBottom||viewChats===0)log.scrollTop=log.scrollHeight;
  viewChats=rows.length;
- $("chatText").disabled=!state;$("sendChat").disabled=!state;
+ const chatReady=Boolean(state&&(host||canSend(hostConn)));
+ $("chatText").disabled=!chatReady;$("sendChat").disabled=!chatReady;
 }
 function renderPeople(){
  const w=$("participants");w.innerHTML="";
@@ -198,7 +199,12 @@ function finish(){
  state.result={corruptedName:state.players.find(p=>p.id===id)?.name||"알 수 없음",votes:Object.entries(state.votes).map(([from,to])=>({from:state.players.find(p=>p.id===from)?.name||"?",to:state.players.find(p=>p.id===to)?.name||"?"}))};
  changePhase("result");
 }
-function emit(msg){if(!state)return;if(host)handleCommand(myId,msg);else transmit(hostConn,msg)}
+function emit(msg){
+ if(!state)return false;
+ if(host){handleCommand(myId,msg);return true}
+ if(!canSend(hostConn)){status("방장과 재연결 중이야. 연결 후 다시 보내줘.","warn");return false}
+ transmit(hostConn,msg);return true;
+}
 function acceptState(msg){
  if(!validate(msg))return;
  if(msg.type==="reject"){status(msg.message||"입장이 거부됐어.","warn");joining=false;return}
@@ -213,12 +219,19 @@ function acceptState(msg){
 function stopRetry(){if(retryTimer)clearTimeout(retryTimer);retryTimer=null;if(connectTimeout)clearTimeout(connectTimeout);connectTimeout=null}
 function scheduleReconnect(message){
  if(host||disconnecting)return;
+ $("chatText").disabled=true;$("sendChat").disabled=true;
  status(message+" · 자동 재연결 중…","warn");if(retryTimer)return;
  retryAttempts++;const ms=Math.min(8000,800+retryAttempts*600);
- retryTimer=setTimeout(()=>{retryTimer=null;connectToHost()},ms);
+ retryTimer=setTimeout(()=>{
+  retryTimer=null;
+  if(!peer||peer.destroyed){peer=null;startGuestPeer();return}
+  if(peer.disconnected){try{peer.reconnect()}catch(e){}}
+  connectToHost();
+ },ms);
 }
 function connectToHost(){
  if(host||disconnecting||!peer||peer.destroyed)return;
+ if(peer.disconnected){scheduleReconnect("서버 재연결 대기 중");return}
  if(hostConn){try{hostConn.close()}catch(e){}hostConn=null}
  let c;try{c=peer.connect(hostPeerId(code),{reliable:true,serialization:"json"})}catch(e){scheduleReconnect("연결 시도에 실패했어");return}
  hostConn=c;let settled=false;
@@ -320,14 +333,17 @@ function beginGuest(){
  myId=sessionToken;myCards=saved?.mode==="guest"&&saved?.token===myId?saved.cards||[]:[];
  saveSession();$("dialogSubmit").disabled=true;
  if(typeof Peer==="undefined"){status("실시간 연결 기능이 로드되지 않았어. 네트워크나 콘텐츠 차단을 확인해줘.","warn");$("dialogSubmit").disabled=false;return}
+ startGuestPeer();
+}
+function startGuestPeer(){
+ if(peer&&!peer.destroyed)return;
  const p=new Peer();peer=p;commonPeerEvents(p);
- p.on("open",()=>{closeDialog();history.replaceState(null,"",location.pathname+"?room="+code);showRoom();status("방 "+code+"에 연결하고 있어…");connectToHost()});
+ p.on("open",()=>{if(peer!==p)return;closeDialog();history.replaceState(null,"",location.pathname+"?room="+code);showRoom();status("방 "+code+"에 연결하고 있어…");connectToHost()});
 }
 function restoreGuest(saved){
  host=false;code=saved.code;sessionToken=saved.token;myId=sessionToken;myName=saved.name;myCards=saved.cards||[];
- const p=new Peer();peer=p;commonPeerEvents(p);
  status("이전 방에 다시 입장하고 있어…");showRoom();
- p.on("open",()=>connectToHost());
+ startGuestPeer();
 }
 function startFromDialog(e){e.preventDefault();if(peer)return;if(modalMode==="host")beginHost();else beginGuest()}
 function resetToLanding(){
@@ -343,7 +359,7 @@ $("dialogCancel").addEventListener("click",closeDialog);
 $("modal").addEventListener("click",e=>{if(e.target===$("modal"))closeDialog()});
 $("zoomClose").addEventListener("click",()=>$("zoom").close());
 $("zoom").addEventListener("click",e=>{if(e.target===$("zoom"))$("zoom").close()});
-$("chatForm").addEventListener("submit",e=>{e.preventDefault();const t=textFrom($("chatText").value);if(!t||!state)return;emit({type:"chat",text:t});$("chatText").value=""});
+$("chatForm").addEventListener("submit",e=>{e.preventDefault();const t=textFrom($("chatText").value);if(!t||!state)return;if(emit({type:"chat",text:t}))$("chatText").value=""});
 $("leaveRoom").addEventListener("click",()=>{if(confirm("이 방에서 나갈까? 진행 중이라면 다시 들어와야 해."))resetToLanding()});
 window.addEventListener("pagehide",()=>{saveSession()});
 function init(){
