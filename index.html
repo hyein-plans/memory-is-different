@@ -42,7 +42,7 @@ dialog{border:1px solid #d6c4b2;border-radius:20px;background:#fffaf1;color:var(
     <span class="kicker">친구들과 시작하기</span><h2>오늘의 파티를 열어볼까?</h2>
     <p class="minor">방장은 새 방을 만들고, 초대받은 친구는 코드를 입력하면 돼.</p>
     <div class="startButtons"><button class="btn primary wide" id="createRoom" type="button">✦ 새 방 만들기</button><button class="btn soft wide" id="enterRoom" type="button">친구에게 받은 코드 입력하기</button></div>
-    <h3>진행 방법</h3><div class="how"><span>① 기억카드 받기</span><span>② 기억 비교</span><span>③ FACT 3개 확인</span><span>④ 범인 지목</span></div>
+    <h3>진행 방법</h3><div class="how"><span>① 기억카드 받기</span><span>② 기억 비교</span><span>③ FACT 3개 확인</span><span>④ 기억 주인 지목</span></div>
     <p class="minor">3~6명이 참여하는 멀티플레이 베타야. 방장 브라우저를 종료하면 방이 유지되지 않을 수 있어. 일부 모바일 네트워크에선 P2P 연결에 제한이 있어.</p>
   </div>
  </div>
@@ -68,6 +68,6 @@ dialog{border:1px solid #d6c4b2;border-radius:20px;background:#fffaf1;color:var(
 <dialog id="modal" aria-labelledby="dialogTitle"><form id="dialogForm"><span class="kicker">THE MEMORY GAME</span><h2 id="dialogTitle">새 방 만들기</h2><label class="formLabel">내 닉네임<input id="dialogName" maxlength="12" autocomplete="nickname" placeholder="예: 혠쨩" required></label><label class="formLabel" id="joinCodeField">친구에게 받은 8자리 코드<input id="dialogCode" maxlength="8" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="예: 77F759A7"></label><div class="modalActions"><button class="btn soft" type="button" id="dialogCancel">취소</button><button class="btn primary" id="dialogSubmit" type="submit">확인</button></div></form></dialog>
 <dialog id="zoom" aria-label="이미지 확대"><div class="zoomLine"><span id="zoomCaption">기억의 그림</span><button id="zoomClose" class="btn soft" type="button">✕ 닫기</button></div><img id="zoomImg" alt=""></dialog>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
-<script src="./multiplayer-v3.js?v=1"></script>
+<script src="./multiplayer-v3.js?v=5"></script>
 </body>
 </html>
