@@ -1,0 +1,341 @@
+"use strict";
+(()=>{
+const $=id=>document.getElementById(id);
+const VERSION="v3";
+const PHASES=["lobby","memory1","talk1","fact1","memory2","talk2","fact2","fact3","finalTalk","vote","result"];
+const STEPS={lobby:"대기실",memory1:"기억 1 확인",talk1:"기억 1 비교",fact1:"FACT 01",memory2:"기억 2 확인",talk2:"기억 2 비교",fact2:"FACT 02",fact3:"FACT 03",finalTalk:"최종 대화",vote:"최종 투표",result:"결과"};
+const NEXT={memory1:"talk1",talk1:"fact1",fact1:"memory2",memory2:"talk2",talk2:"fact2",fact2:"fact3",fact3:"finalTalk",finalTalk:"vote"};
+const NEXT_LABEL={memory1:"첫 번째 기억을 서로 비교하는 시간",talk1:"첫 번째 단서 공개 · 파티 사진",fact1:"두 번째 기억 확인",memory2:"두 번째 기억을 서로 비교하는 시간",talk2:"두 번째 단서 공개 · 두 소리",fact2:"세 번째 단서 공개 · 은색 쟁반",fact3:"세 단서를 함께 비교하는 최종 대화",finalTalk:"최종 투표"};
+const ART={jar:"assets/memory/star-candy-jar.webp?v=hd2",cake:"assets/memory/red-ribbon-cake-box.webp?v=hd2",bell:"assets/memory/handbell.webp?v=hd2",glass:"assets/memory/glass-and-spoon.webp?v=hd2",party:"assets/hero/star-candy-party.webp?v=hd2",tray:"assets/memory/silver-tray.webp?v=hd2"};
+const CORRUPTED=[{id:"C1",text:"별사탕 병에는 빨간 리본이 묶여 있었다.",img:ART.jar},{id:"C2",text:"사진을 찍기 전에 종이 두 번 울렸다.",img:ART.bell}];
+const NORMAL=[
+{id:"N1",text:"케이크 상자에는 빨간 리본이 묶여 있었다.",img:ART.cake},
+{id:"N2",text:"별사탕 병은 은색 쟁반 위에 놓여 있었다.",img:ART.jar},
+{id:"N3",text:"종소리를 한 번 들은 뒤 비슷한 금속음을 한 번 더 들었다.",img:ART.glass},
+{id:"N4",text:"사진을 찍은 뒤 은색 쟁반이 창가 쪽으로 옮겨졌다.",img:ART.tray},
+{id:"N5",text:"별사탕 병의 리본은 파란색이었다.",img:ART.jar},
+{id:"N6",text:"사진을 찍고 난 뒤 테이블 위에는 별사탕 병이 보이지 않았다.",img:ART.party},
+{id:"N7",text:"창가에서 별사탕 병이 발견됐다.",img:ART.party},
+{id:"N8",text:"발견된 별사탕 병도 은색 쟁반 위에 놓여 있었다.",img:ART.tray},
+{id:"N9",text:"사진을 찍을 때 케이크 상자는 테이블 위에 있었다.",img:ART.cake},
+{id:"N10",text:"파티 조명이 잠깐 보랏빛으로 어두워졌다.",img:ART.party}
+];
+const FACTS=[
+{key:"fact1",title:"FACT 01 · 남아 있던 파티 사진",text:"사진 속 별사탕 병은 파란 리본, 옆 케이크 상자는 빨간 리본이야.",img:"assets/facts/fact-01-party-photo.webp?v=hd2"},
+{key:"fact2",title:"FACT 02 · 파티 영상 속 소리",text:"손종이 한 번 울리고, 뒤이어 숟가락이 유리잔에 부딪히는 비슷한 소리가 한 번 났어.",img:"assets/facts/fact-02-sound.webp?v=hd2"},
+{key:"fact3",title:"FACT 03 · 창가의 은색 쟁반",text:"사진을 찍은 뒤 은색 쟁반이 창가로 옮겨졌고, 별사탕 병도 그 쟁반 위에서 발견됐어.",img:ART.tray}
+];
+const storeKey=c=>"memory-different-"+VERSION+"-"+c;
+const randBytes=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x.toString(16).padStart(2,"0")).join("");
+const codeFrom=v=>String(v||"").trim().toUpperCase().replace(/[^A-F0-9]/g,"").slice(0,8);
+const cleanName=v=>String(v||"").trim().replace(/[\u0000-\u001f<>]/g,"").slice(0,12);
+const textFrom=v=>String(v||"").trim().slice(0,300);
+const rand=n=>{const a=new Uint32Array(1),limit=4294967296-(4294967296%n);do{crypto.getRandomValues(a)}while(a[0]>=limit);return a[0]%n};
+function shuffled(a){const out=[...a];for(let i=out.length-1;i>0;i--){const j=rand(i+1);[out[i],out[j]]=[out[j],out[i]]}return out}
+const hostPeerId=c=>"memory-is-different-"+VERSION+"-"+c.toLowerCase();
+const knownPhase=v=>PHASES.includes(v);
+let peer=null,host=false,code="",myId="",myName="",state=null,myCards=[],connections=new Map(),hostConn=null;
+let retryTimer=null,retryAttempts=0,heartbeat=null,connectTimeout=null,disconnecting=false,modalMode=null;
+let lastPhase="",lastError="",joining=false,voteSelection=null,sessionToken="",viewChats=0;
+const clone=o=>JSON.parse(JSON.stringify(o));
+function loadSession(c){try{return JSON.parse(sessionStorage.getItem(storeKey(c))||"null")}catch(e){return null}}
+function saveSession(){
+ if(!code||!sessionToken)return;
+ const item={mode:host?"host":"guest",name:myName,token:sessionToken,code};
+ if(host&&state)item.state=state;
+ if(!host&&myCards.length)item.cards=myCards;
+ try{sessionStorage.setItem(storeKey(code),JSON.stringify(item))}catch(e){console.warn("Cannot save session",e)}
+}
+function clearSession(){try{sessionStorage.removeItem(storeKey(code))}catch(e){}}
+function status(text,kind=""){const box=$("status");box.textContent=text;box.className="status "+kind}
+function showRoom(){ $("landing").hidden=true;$("room").hidden=false;$("mainStatus").hidden=false;$("modal").close?.(); $("roomCode").textContent="방 코드 "+code; }
+function showLanding(){ $("landing").hidden=false;$("room").hidden=true;$("mainStatus").hidden=false }
+function openDialog(mode){
+ modalMode=mode;
+ $("dialogTitle").textContent=mode==="host"?"새 파티방 만들기":"친구의 파티방 입장하기";
+ $("dialogSubmit").textContent=mode==="host"?"방 만들기":"이 방으로 입장하기";
+ $("joinCodeField").hidden=mode==="host";
+ const saved=loadSession(codeFrom(new URLSearchParams(location.search).get("room")));
+ if(saved?.name)$("dialogName").value=saved.name;
+ if(mode==="guest")$("dialogCode").value=codeFrom(new URLSearchParams(location.search).get("room"))||$("dialogCode").value;
+ $("dialogSubmit").disabled=false;
+ if(!$("modal").open)$("modal").showModal();$("dialogName").focus();
+}
+function closeDialog(){if($("modal").open)$("modal").close()}
+function renderNotice(){const bar=$("notice");if(!state||state.phase==="lobby"){bar.textContent="3~6명이 모이면 방장이 시작할 수 있어.";return}
+ if(state.phase==="result"){bar.textContent="🎉 모두의 기억을 비교했어. 방장이 새 판을 시작할 수 있어.";return}
+ const ready=state.ready||[];
+ const total=state.players?.length||0;
+ if(state.phase==="vote"){const submitted=(state.voted||[]).length;bar.textContent=(state.voted||[]).includes(myId)?"✅ 투표 완료! 다른 참가자 "+(total-submitted)+"명을 기다리고 있어.":"최종 투표 중 · "+submitted+"/"+total+"명 투표 완료. 한 명을 골라 확정해줘.";return}
+ const label=NEXT_LABEL[state.phase]||"다음 단계";
+ const remaining=state.players.filter(p=>!ready.includes(p.id));
+ const mine=ready.includes(myId);
+ if(mine){bar.textContent="✅ 준비 완료 · "+ready.length+"/"+total+"명 확인했어. "+(remaining.length?remaining.map(p=>p.name).join(", ")+" 기다리는 중. ":"")+"다음: "+label+"."}
+ else {bar.textContent="현재 "+ready.length+"/"+total+"명 준비 완료. 준비 버튼을 누르면 다음 단계로 이동할 수 있어. 다음: "+label+"."}
+}
+function node(tag,className="",txt){const e=document.createElement(tag);if(className)e.className=className;if(txt!==undefined)e.textContent=txt;return e}
+function button(text,action,style="primary"){const b=node("button","btn "+style,text);b.type="button";b.addEventListener("click",action);return b}
+function section(label,title,subtitle){$("stage").textContent=label;$("title").textContent=title;$("description").textContent=subtitle}
+function clickableImage(url,alt,cls){const b=node("button","imageZoom");b.type="button";b.setAttribute("aria-label",alt+" · 크게 보기");const img=node("img",cls);img.src=url;img.alt=alt;img.loading="lazy";b.append(img);b.addEventListener("click",()=>openImage(url,alt));return b}
+function openImage(src,alt){$("zoomImg").src=src;$("zoomImg").alt=alt;$("zoomCaption").textContent=alt;$("zoom").showModal()}
+function factUI(f,mini=false){const c=node("div",mini?"factTile":"factFull");c.append(node("h3","",f.title),clickableImage(f.img,f.title+(mini?"":" 이미지"),"factImg"),node("p","",f.text));return c}
+function memoryUI(card,i){const c=node("div","memory");c.append(clickableImage(card.img,"기억 "+(i+1)+" 삽화","memoryImg"));const d=node("div");d.append(node("span","kicker","나의 기억 "+(i+1)),node("p","memoryText",card.text));c.append(d);return c}
+function canSend(x){return Boolean(x&&x.open)}
+function transmit(c,m){try{if(canSend(c))c.send(m)}catch(e){console.warn(e)}}
+function sendTo(id,data){if(id===myId){if(data.type==="cards"){myCards=data.cards;saveSession()}return}transmit(connections.get(id),data)}
+function push(){
+ if(!host||!state)return;
+ const publicState={phase:state.phase,players:state.players.map(p=>({id:p.id,name:p.name,online:p.online})),hostId:state.hostId,ready:[...state.ready],voted:Object.keys(state.votes||{}),chat:(state.chat||[]).slice(-90),result:state.result||null};
+ state.players.forEach(p=>{if(p.id!==myId)sendTo(p.id,{type:"state",state:publicState})});
+ saveSession();render();
+}
+function refreshPrivate(){if(!state?.dealt)return;state.players.forEach(p=>{const cards=state.dealt[p.id];if(cards)sendTo(p.id,{type:"cards",cards})})}
+function chatMessage(m){const row=node("div","msg");row.append(node("b","",m.name+" · "),node("span","",m.text));return row}
+function renderChat(){
+ const rows=(state?.chat||[]).slice(-90);
+ const log=$("messages");
+ const nearBottom=log.scrollHeight-log.scrollTop-log.clientHeight<85;
+ log.replaceChildren(...rows.map(chatMessage));
+ if(nearBottom||viewChats===0)log.scrollTop=log.scrollHeight;
+ viewChats=rows.length;
+ $("chatText").disabled=!state;$("sendChat").disabled=!state;
+}
+function renderPeople(){
+ const w=$("participants");w.innerHTML="";
+ const total=state.players.length;
+ $("peopleCount").textContent=total+" / 6";
+ const ready=state.ready||[],voted=Object.keys(state.votes||{});
+ state.players.forEach(p=>{
+  const c=node("div","participant");
+  c.append(node("span","",p.name+(p.id===myId?" · 나":"")+(p.id===state.hostId?" ★":"")));
+  const tag=state.phase==="lobby"?"참가 중":state.phase==="vote"?(voted.includes(p.id)?"투표 완료":"투표 전"):ready.includes(p.id)?"준비 완료":"대기 중";
+  c.append(node("span",p.online===false?"연결 복구 중":tag));
+  w.append(c)
+ });
+}
+function readyButton(label){
+ const ready=state.ready||[];
+ const b=button(ready.includes(myId)?"✅ 준비 완료 · 기다리는 중":label,()=>emit({type:"ready"}));
+ b.disabled=ready.includes(myId)||!state.players.find(p=>p.id===myId);
+ $("actions").append(b);
+}
+function render(){
+ if(!state)return;
+ showRoom();
+ $("roomCode").textContent="방 코드 "+code;
+ renderPeople();renderChat();renderNotice();
+ const body=$("content"),actions=$("actions");body.replaceChildren();actions.replaceChildren();
+ const phase=state.phase;const total=state.players.length;
+ if(phase==="lobby"){
+  section("WAITING ROOM","파티에 모이는 중","친구가 모일 때까지 대기실에서 자유롭게 이야기해봐.");
+  const div=node("div","invite");div.append(node("b","","친구 초대하기"));
+  const link=node("input","shareField");link.readOnly=true;link.value=location.origin+location.pathname+"?room="+code;link.setAttribute("aria-label","초대 링크");div.append(link);
+  div.append(node("p","minor","방 코드 "+code+" · 링크를 보내거나 코드만 알려줘. 방장은 이 화면을 열어둬야 해."));
+  body.append(div);
+  actions.append(button("초대 링크 복사",()=>{const v=link.value;if(navigator.clipboard?.writeText)navigator.clipboard.writeText(v).then(()=>status("초대 링크를 복사했어.","good")).catch(()=>{link.select();status("링크 입력창을 선택했어. 복사해줘.","warn")});else{link.select();status("링크가 선택됐어. 복사해서 보내줘.","warn")}},"soft"));
+  if(host){const b=button("게임 시작 · "+total+"명",()=>emit({type:"start"}));b.disabled=total<3||total>6||state.players.some(p=>p.online===false);actions.append(b)}
+ }else if(phase==="memory1"||phase==="memory2"){
+  const second=phase==="memory2";
+  section(second?"MEMORY 02":"MEMORY 01",second?"두 번째 기억을 확인해":"첫 번째 기억이 도착했어","그림을 눌러 크게 볼 수 있어. 어떤 기억이 뒤섞였는지는 아직 아무도 몰라.");
+  const cards=second?myCards.slice(0,2):myCards.slice(0,1);cards.forEach((card,i)=>body.append(memoryUI(card,i)));
+  if(!cards.length)body.append(node("p","minor","비밀 카드를 불러오는 중이야. 연결 상태를 확인해줘."));
+  const b=button((state.ready||[]).includes(myId)?"✅ 기억 확인 완료":"기억 확인 완료",()=>emit({type:"ready"}));
+  b.disabled=(state.ready||[]).includes(myId)||cards.length<(second?2:1);actions.append(b);
+ }else if(["talk1","talk2","finalTalk"].includes(phase)){
+  section(phase==="talk1"?"ROUND 1":phase==="talk2"?"ROUND 2":"FINAL TALK",phase==="talk1"?"첫 번째 기억을 비교해봐":phase==="talk2"?"두 번째 기억까지 비교해봐":"세 가지 단서를 모두 비교해봐","옆의 채팅창에서 의견을 나누거나, 함께 모여 말로 이야기해도 좋아.");
+  myCards.slice(0,phase==="talk1"?1:2).forEach((card,i)=>body.append(memoryUI(card,i)));
+  if(phase==="finalTalk"){
+   const wrap=node("div","factGrid");FACTS.forEach(f=>wrap.append(factUI(f,true)));body.append(node("h3","subheading","확인한 단서 3개"),wrap);
+  }else if(phase==="talk2"){body.append(node("h3","subheading","지금까지 공개된 단서"),factUI(FACTS[0],true))}
+  readyButton(phase==="talk1"?"FACT 01 공개 준비":phase==="talk2"?"FACT 02 공개 준비":"투표할 준비 완료");
+ }else if(phase.startsWith("fact")){
+  const index=Number(phase.slice(-1))-1,f=FACTS[index];
+  section("FACT 0"+(index+1),f.title,"모두에게 같은 단서가 공개됐어. 그림을 누르면 더 크게 볼 수 있어.");
+  body.append(factUI(f));
+  readyButton("단서 확인했어");
+ }else if(phase==="vote"){
+  section("FINAL VOTE","누구의 기억이 뒤섞였을까?","한 사람에게만 잘못 연결된 기억 2개가 있어. 내 자신도 선택할 수 있어.");
+  const voted=state.voted||[];
+  if(!voted.includes(myId)){
+   const grid=node("div","votes");
+   state.players.forEach(p=>{const b=button(p.name,()=>{voteSelection=p.id;for(const c of grid.children)c.classList.remove("chosen");b.classList.add("chosen");$("confirmVote").disabled=false},"voteChoice");grid.append(b)});
+   body.append(grid);
+   const confirm=button("이 사람으로 확정",()=>{if(voteSelection)emit({type:"vote",target:voteSelection})});
+   confirm.id="confirmVote";confirm.disabled=true;actions.append(confirm);
+  }else body.append(node("p","waitNote","✅ 투표했어. 나머지 참가자의 투표가 끝나면 결과를 함께 볼 수 있어."));
+ }else if(phase==="result"){
+  section("RESULT","뒤섞인 기억의 주인은…","이번 파티의 기억을 함께 확인해봐.");
+  const result=state.result||{corruptedName:"집계 중",votes:[]};
+  body.append(node("h2","winner",result.corruptedName));
+  body.append(node("p","story","오염된 사람의 두 기억은 모두 다른 장면과 뒤섞여 있었어. 별사탕 병에는 파란 리본, 케이크 상자에는 빨간 리본이 묶여 있었고, 손종이 울린 건 한 번뿐이었지."));
+  body.append(node("p","story","별사탕 병은 도난당하지 않았어. 케이크 자리를 만들려고 은색 쟁반을 창가로 옮기는 과정에서 병도 함께 옮겨졌어."));
+  const votes=node("div","voteResults");(result.votes||[]).forEach(v=>votes.append(node("div","participant",v.from+" → "+v.to)));body.append(votes);
+  if(host)actions.append(button("같은 멤버로 다시 플레이",()=>emit({type:"restart"})));
+ }
+ if(host&&phase!=="lobby"&&phase!=="result")actions.append(button("판 중단 · 대기실로",()=>{if(confirm("진행 중인 판을 중단하고 대기실로 돌아갈까?"))emit({type:"lobby"})},"soft"));
+}
+function validate(msg){try{return msg&&typeof msg==="object"&&JSON.stringify(msg).length<=2000}catch(e){return false}}
+function handleCommand(id,msg){
+ if(!host||!state||!validate(msg))return;
+ const p=state.players.find(p=>p.id===id);if(!p)return;
+ const phase=state.phase;
+ if(msg.type==="start"&&id===state.hostId&&phase==="lobby"&&state.players.length>=3&&state.players.length<=6&&state.players.every(p=>p.online!==false)){deal();changePhase("memory1");return}
+ if(msg.type==="restart"&&id===state.hostId&&phase==="result"){state.chat=[];state.result=null;deal();changePhase("memory1");return}
+ if(msg.type==="lobby"&&id===state.hostId&&phase!=="lobby"){state.ready=[];state.votes={};state.result=null;state.dealt={};myCards=[];changePhase("lobby");return}
+ if(msg.type==="ready"&&NEXT[phase]&&!state.ready.includes(id)){state.ready.push(id);if(state.ready.length===state.players.length)changePhase(NEXT[phase]);else push();return}
+ if(msg.type==="chat"){const t=textFrom(msg.text);if(!t)return;state.chat.push({name:p.name,text:t});state.chat=state.chat.slice(-90);push();return}
+ if(msg.type==="vote"&&phase==="vote"&&!state.votes[id]&&state.players.some(p=>p.id===msg.target)){state.votes[id]=msg.target;if(Object.keys(state.votes).length===state.players.length)finish();else push()}
+}
+function deal(){
+ const n=state.players.length,normal=shuffled(NORMAL.slice(0,4).concat(shuffled(NORMAL.slice(4)).slice(0,n*2-6))),bad=rand(n);
+ state.corruptedId=state.players[bad].id;state.dealt={};let k=0;
+ state.players.forEach(p=>{state.dealt[p.id]=p.id===state.corruptedId?shuffled(CORRUPTED):[normal[k++],normal[k++]]});
+ refreshPrivate();saveSession();
+}
+function changePhase(phase){if(!knownPhase(phase))return;state.phase=phase;state.ready=[];if(phase==="vote")state.votes={};voteSelection=null;push()}
+function finish(){
+ const id=state.corruptedId;
+ state.result={corruptedName:state.players.find(p=>p.id===id)?.name||"알 수 없음",votes:Object.entries(state.votes).map(([from,to])=>({from:state.players.find(p=>p.id===from)?.name||"?",to:state.players.find(p=>p.id===to)?.name||"?"}))};
+ changePhase("result");
+}
+function emit(msg){if(!state)return;if(host)handleCommand(myId,msg);else transmit(hostConn,msg)}
+function acceptState(msg){
+ if(!validate(msg))return;
+ if(msg.type==="reject"){status(msg.message||"입장이 거부됐어.","warn");joining=false;return}
+ if(msg.type==="cards"&&Array.isArray(msg.cards)&&msg.cards.length===2){myCards=msg.cards;saveSession();render();return}
+ if(msg.type==="state"&&msg.state&&knownPhase(msg.state.phase)){
+  if(!Array.isArray(msg.state.players)||!msg.state.players.some(p=>p.id===myId))return;
+  const wasPhase=state?.phase;state=msg.state;lastPhase=state.phase;
+  if(wasPhase!==state.phase)voteSelection=null;
+  saveSession();render();status("실시간 연결됨 · "+STEPS[state.phase],"good");
+ }
+}
+function stopRetry(){if(retryTimer)clearTimeout(retryTimer);retryTimer=null;if(connectTimeout)clearTimeout(connectTimeout);connectTimeout=null}
+function scheduleReconnect(message){
+ if(host||disconnecting)return;
+ status(message+" · 자동 재연결 중…","warn");if(retryTimer)return;
+ retryAttempts++;const ms=Math.min(8000,800+retryAttempts*600);
+ retryTimer=setTimeout(()=>{retryTimer=null;connectToHost()},ms);
+}
+function connectToHost(){
+ if(host||disconnecting||!peer||peer.destroyed)return;
+ if(hostConn){try{hostConn.close()}catch(e){}hostConn=null}
+ let c;try{c=peer.connect(hostPeerId(code),{reliable:true,serialization:"json"})}catch(e){scheduleReconnect("연결 시도에 실패했어");return}
+ hostConn=c;let settled=false;
+ connectTimeout=setTimeout(()=>{if(!settled&&hostConn===c){try{c.close()}catch(e){}scheduleReconnect("방장이 연결되지 않아")}},11000);
+ c.on("open",()=>{settled=true;clearTimeout(connectTimeout);retryAttempts=0;transmit(c,{type:"hello",name:myName,token:sessionToken});status("방장에게 연결됐어. 방 입장 확인 중…")});
+ c.on("data",m=>{if(hostConn!==c)return;acceptState(m)});
+ c.on("close",()=>{if(hostConn!==c)return;scheduleReconnect("연결이 잠시 끊겼어")});
+ c.on("error",()=>{if(hostConn!==c)return;scheduleReconnect("방 연결에 문제가 생겼어")});
+}
+function onPeerError(e){
+ const type=e?.type||"network";
+ if(host){if(type==="unavailable-id")status("같은 코드가 아직 사용 중이야. 잠시 후 다시 시도하거나 새 방을 만들어줘.","warn");else status("연결 서버 오류 ("+type+"). 네트워크 상태를 확인해줘.","warn");return}
+ if(type==="peer-unavailable"){scheduleReconnect("방장 연결을 찾지 못했어");return}
+ if(type==="unavailable-id"){status("내 접속 ID가 사용 중이야. 연결을 복구하는 중…","warn");return}
+ scheduleReconnect("실시간 연결 서버 오류 ("+type+")");
+}
+function commonPeerEvents(p){p.on("error",onPeerError);p.on("disconnected",()=>{status("연결 서버와 통신이 끊겼어. 재연결을 시도할게.","warn");try{p.reconnect()}catch(e){} });}
+function beginHost(){
+ if(peer)return;
+ code=randBytes(4).toUpperCase();myId=randBytes(16);sessionToken=myId;host=true;
+ const name=cleanName($("dialogName").value);if(!name){status("닉네임을 입력해줘.","warn");return}myName=name;
+ state={phase:"lobby",hostId:myId,players:[{id:myId,name,online:true}],ready:[],votes:{},chat:[],result:null,dealt:{},corruptedId:null};
+ $("dialogSubmit").disabled=true;
+ const p=new Peer(hostPeerId(code));peer=p;commonPeerEvents(p);
+ p.on("open",()=>{saveSession();history.replaceState(null,"",location.pathname+"?room="+code);closeDialog();status("방이 만들어졌어! 친구에게 링크를 보내줘.","good");showRoom();render()});
+ p.on("connection",attachHost);
+}
+function restoreHost(saved){
+ host=true;code=saved.code;myId=saved.token;sessionToken=myId;myName=saved.name;state=saved.state;
+ if(!state||!state.players?.length||!knownPhase(state.phase)){status("이전 방 정보를 복구할 수 없어. 새 방을 만들어줘.","warn");clearSession();return}
+ if(state.dealt?.[myId])myCards=state.dealt[myId];
+ state.players.forEach(p=>{p.online=p.id===myId});
+ $("dialogSubmit").disabled=true;
+ const p=new Peer(hostPeerId(code));peer=p;commonPeerEvents(p);
+ status("기존 방을 복구하고 있어…");
+ p.on("open",()=>{closeDialog();status("방을 복구했어. 참가자들의 재연결을 기다리고 있어.","good");render();saveSession()});
+ p.on("connection",attachHost);
+}
+function attachHost(c){
+ c.on("open",()=>{});
+ c.on("data",msg=>{
+  if(!validate(msg))return;
+  const existing=state.players.find(p=>p.id===msg.token);
+  if(!connections.has(msg.token)){
+   if(msg.type!=="hello")return;
+   const token=String(msg.token||"");
+   const name=cleanName(msg.name);
+   if(!/^[a-f0-9]{32}$/i.test(token)||!name){transmit(c,{type:"reject",message:"입장 정보가 올바르지 않아."});return}
+   let player=state.players.find(p=>p.id===token);
+   if(player){
+    if(player.name!==name){transmit(c,{type:"reject",message:"입장 정보가 일치하지 않아."});return}
+   }else{
+    if(state.phase!=="lobby"){transmit(c,{type:"reject",message:"게임이 진행 중이야. 다음 판을 기다려줘."});return}
+    if(state.players.length>=6){transmit(c,{type:"reject",message:"방에 이미 6명이 있어."});return}
+    if(state.players.some(p=>p.name===name)){transmit(c,{type:"reject",message:"같은 닉네임이 있어. 다른 이름을 입력해줘."});return}
+    player={id:token,name,online:true};state.players.push(player)
+   }
+   const old=connections.get(token);if(old&&old!==c){try{old.close()}catch(e){}}
+   connections.set(token,c);c._playerToken=token;player.online=true;
+   if(state.dealt?.[token])sendTo(token,{type:"cards",cards:state.dealt[token]});
+   push();return;
+  }
+  if(msg.type==="hello")return;
+  if(c._playerToken&&!playerOfToken(c._playerToken))return;
+  if(c._playerToken)handleCommand(c._playerToken,msg);
+ });
+ c.on("close",()=>{
+  const token=c._playerToken;if(!token||connections.get(token)!==c)return;
+  connections.delete(token);
+  const p=state?.players.find(x=>x.id===token);
+  if(p){p.online=false;push()}
+ });
+ c.on("error",()=>{});
+}
+function playerOfToken(id){return state?.players.find(p=>p.id===id)}
+function beginGuest(){
+ if(peer)return;
+ const c=codeFrom($("dialogCode").value),name=cleanName($("dialogName").value);
+ if(!/^[A-F0-9]{8}$/.test(c)){status("8자리 방 코드를 입력해줘.","warn");return}
+ if(!name){status("닉네임을 입력해줘.","warn");return}
+ host=false;code=c;myName=name;
+ const saved=loadSession(code);
+ sessionToken=saved?.mode==="guest"&&saved?.name===name?saved.token:randBytes(16);
+ myId=sessionToken;myCards=saved?.mode==="guest"&&saved?.token===myId?saved.cards||[]:[];
+ saveSession();$("dialogSubmit").disabled=true;
+ const p=new Peer();peer=p;commonPeerEvents(p);
+ p.on("open",()=>{closeDialog();history.replaceState(null,"",location.pathname+"?room="+code);showRoom();status("방 "+code+"에 연결하고 있어…");connectToHost()});
+}
+function restoreGuest(saved){
+ host=false;code=saved.code;sessionToken=saved.token;myId=sessionToken;myName=saved.name;myCards=saved.cards||[];
+ const p=new Peer();peer=p;commonPeerEvents(p);
+ status("이전 방에 다시 입장하고 있어…");showRoom();
+ p.on("open",()=>connectToHost());
+}
+function startFromDialog(e){e.preventDefault();if(peer)return;if(modalMode==="host")beginHost();else beginGuest()}
+function resetToLanding(){
+ stopRetry();disconnecting=true;
+ try{hostConn?.close();peer?.destroy()}catch(e){}
+ peer=null;state=null;host=false;myCards=[];connections.clear();sessionToken="";disconnecting=false;clearSession();history.replaceState(null,"",location.pathname);
+ showLanding();status("새 방을 만들거나 친구의 방 코드로 입장해봐.","good");
+}
+$("createRoom").addEventListener("click",()=>openDialog("host"));
+$("enterRoom").addEventListener("click",()=>openDialog("guest"));
+$("dialogForm").addEventListener("submit",startFromDialog);
+$("dialogCancel").addEventListener("click",closeDialog);
+$("modal").addEventListener("click",e=>{if(e.target===$("modal"))closeDialog()});
+$("zoomClose").addEventListener("click",()=>$("zoom").close());
+$("zoom").addEventListener("click",e=>{if(e.target===$("zoom"))$("zoom").close()});
+$("chatForm").addEventListener("submit",e=>{e.preventDefault();const t=textFrom($("chatText").value);if(!t||!state)return;emit({type:"chat",text:t});$("chatText").value=""});
+$("leaveRoom").addEventListener("click",()=>{if(confirm("이 방에서 나갈까? 진행 중이라면 다시 들어와야 해."))resetToLanding()});
+window.addEventListener("pagehide",()=>{saveSession()});
+function init(){
+ const c=codeFrom(new URLSearchParams(location.search).get("room"));if(c&&/^[A-F0-9]{8}$/.test(c)){
+  const saved=loadSession(c);
+  if(saved&&saved.code===c&&saved.token&&saved.name){if(saved.mode==="host")restoreHost(saved);else restoreGuest(saved)}
+  else{$("dialogCode").value=c;openDialog("guest");status("친구가 보낸 초대 링크야. 닉네임을 입력해줘.","good")}
+ }else status("새 방 만들기 또는 받은 코드로 입장하기를 선택해줘.","good");
+}
+init();
+})();
