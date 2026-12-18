@@ -36,7 +36,7 @@ const hostPeerId=c=>"memory-is-different-"+VERSION+"-"+c.toLowerCase();
 const knownPhase=v=>PHASES.includes(v);
 let peer=null,host=false,code="",myId="",myName="",state=null,myCards=[],connections=new Map(),hostConn=null;
 let retryTimer=null,retryAttempts=0,heartbeat=null,connectTimeout=null,disconnecting=false,modalMode=null;
-let lastPhase="",lastError="",joining=false,voteSelection=null,sessionToken="",viewChats=0;
+let lastPhase="",lastError="",joining=false,voteSelection=null,sessionToken="",viewChats=0,restoringHost=false,hostRestoreAttempts=0,hostRestoreTimer=null;
 const clone=o=>JSON.parse(JSON.stringify(o));
 function loadSession(c){try{return JSON.parse(sessionStorage.getItem(storeKey(c))||"null")}catch(e){return null}}
 function saveSession(){
@@ -104,7 +104,7 @@ function renderPeople(){
  const w=$("participants");w.innerHTML="";
  const total=state.players.length;
  $("peopleCount").textContent=total+" / 6";
- const ready=state.ready||[],voted=Object.keys(state.votes||{});
+ const ready=state.ready||[],voted=state.voted||Object.keys(state.votes||{});
  state.players.forEach(p=>{
   const c=node("div","participant");
   c.append(node("span","",p.name+(p.id===myId?" · 나":"")+(p.id===state.hostId?" ★":"")));
@@ -155,7 +155,7 @@ function render(){
   readyButton("단서 확인했어");
  }else if(phase==="vote"){
   section("FINAL VOTE","누구의 기억이 뒤섞였을까?","한 사람에게만 잘못 연결된 기억 2개가 있어. 내 자신도 선택할 수 있어.");
-  const voted=state.voted||[];
+  const voted=state.voted||Object.keys(state.votes||{});
   if(!voted.includes(myId)){
    const grid=node("div","votes");
    state.players.forEach(p=>{const b=button(p.name,()=>{voteSelection=p.id;for(const c of grid.children)c.classList.remove("chosen");b.classList.add("chosen");$("confirmVote").disabled=false},"voteChoice");grid.append(b)});
@@ -230,7 +230,17 @@ function connectToHost(){
 }
 function onPeerError(e){
  const type=e?.type||"network";
- if(host){if(type==="unavailable-id")status("같은 코드가 아직 사용 중이야. 잠시 후 다시 시도하거나 새 방을 만들어줘.","warn");else status("연결 서버 오류 ("+type+"). 네트워크 상태를 확인해줘.","warn");return}
+ if(host){
+  if(type==="unavailable-id"&&restoringHost){
+    if(hostRestoreAttempts>=12){status("이전 방 주소를 아직 복구하지 못했어. 새 방을 만들어야 할 수 있어.","warn");return}
+    status("이전 방 주소가 아직 해제되지 않았어. 다시 복구를 시도할게 ("+(hostRestoreAttempts+1)+"/12).","warn");
+    const old=peer;peer=null;try{old?.destroy()}catch(e){}
+    clearTimeout(hostRestoreTimer);hostRestoreTimer=setTimeout(()=>createRestoredPeer(),2000+hostRestoreAttempts*500);return;
+  }
+  if(type==="unavailable-id")status("같은 코드가 아직 사용 중이야. 잠시 후 다시 시도하거나 새 방을 만들어줘.","warn");
+  else status("연결 서버 오류 ("+type+"). 네트워크 상태를 확인해줘.","warn");
+  return
+ }
  if(type==="peer-unavailable"){scheduleReconnect("방장 연결을 찾지 못했어");return}
  if(type==="unavailable-id"){status("내 접속 ID가 사용 중이야. 연결을 복구하는 중…","warn");return}
  scheduleReconnect("실시간 연결 서버 오류 ("+type+")");
@@ -242,6 +252,7 @@ function beginHost(){
  const name=cleanName($("dialogName").value);if(!name){status("닉네임을 입력해줘.","warn");return}myName=name;
  state={phase:"lobby",hostId:myId,players:[{id:myId,name,online:true}],ready:[],votes:{},chat:[],result:null,dealt:{},corruptedId:null};
  $("dialogSubmit").disabled=true;
+ if(typeof Peer==="undefined"){status("실시간 연결 기능을 불러오지 못했어. 네트워크를 확인해줘.","warn");$("dialogSubmit").disabled=false;return}
  const p=new Peer(hostPeerId(code));peer=p;commonPeerEvents(p);
  p.on("open",()=>{saveSession();history.replaceState(null,"",location.pathname+"?room="+code);closeDialog();status("방이 만들어졌어! 친구에게 링크를 보내줘.","good");showRoom();render()});
  p.on("connection",attachHost);
@@ -252,9 +263,13 @@ function restoreHost(saved){
  if(state.dealt?.[myId])myCards=state.dealt[myId];
  state.players.forEach(p=>{p.online=p.id===myId});
  $("dialogSubmit").disabled=true;
+ restoringHost=true;hostRestoreAttempts=0;createRestoredPeer();
+}
+function createRestoredPeer(){
+ hostRestoreAttempts++;
  const p=new Peer(hostPeerId(code));peer=p;commonPeerEvents(p);
  status("기존 방을 복구하고 있어…");
- p.on("open",()=>{closeDialog();status("방을 복구했어. 참가자들의 재연결을 기다리고 있어.","good");render();saveSession()});
+ p.on("open",()=>{restoringHost=false;closeDialog();status("방을 복구했어. 참가자들의 재연결을 기다리고 있어.","good");render();saveSession()});
  p.on("connection",attachHost);
 }
 function attachHost(c){
@@ -262,7 +277,7 @@ function attachHost(c){
  c.on("data",msg=>{
   if(!validate(msg))return;
   const existing=state.players.find(p=>p.id===msg.token);
-  if(!connections.has(msg.token)){
+  if(!c._playerToken){
    if(msg.type!=="hello")return;
    const token=String(msg.token||"");
    const name=cleanName(msg.name);
@@ -304,6 +319,7 @@ function beginGuest(){
  sessionToken=saved?.mode==="guest"&&saved?.name===name?saved.token:randBytes(16);
  myId=sessionToken;myCards=saved?.mode==="guest"&&saved?.token===myId?saved.cards||[]:[];
  saveSession();$("dialogSubmit").disabled=true;
+ if(typeof Peer==="undefined"){status("실시간 연결 기능이 로드되지 않았어. 네트워크나 콘텐츠 차단을 확인해줘.","warn");$("dialogSubmit").disabled=false;return}
  const p=new Peer();peer=p;commonPeerEvents(p);
  p.on("open",()=>{closeDialog();history.replaceState(null,"",location.pathname+"?room="+code);showRoom();status("방 "+code+"에 연결하고 있어…");connectToHost()});
 }
@@ -315,7 +331,7 @@ function restoreGuest(saved){
 }
 function startFromDialog(e){e.preventDefault();if(peer)return;if(modalMode==="host")beginHost();else beginGuest()}
 function resetToLanding(){
- stopRetry();disconnecting=true;
+ stopRetry();disconnecting=true;clearTimeout(hostRestoreTimer);restoringHost=false;
  try{hostConn?.close();peer?.destroy()}catch(e){}
  peer=null;state=null;host=false;myCards=[];connections.clear();sessionToken="";disconnecting=false;clearSession();history.replaceState(null,"",location.pathname);
  showLanding();status("새 방을 만들거나 친구의 방 코드로 입장해봐.","good");
