@@ -109,7 +109,7 @@ function evidenceImage(f){
  b.addEventListener("click",()=>openImage(f.img,f.title+" · "+f.tag,f.obscured));
  return b;
 }
-function factUI(f,mini=false){const c=node("div",mini?"factTile":"factFull");c.append(node("h3","",f.title),evidenceImage(f),node("p","",f.text));if(!mini)c.append(node("p","minor","자료 속 일부가 가려져 있어. 보이는 내용 외에는 확실한 사실로 취급하지 마."));return c}
+function factUI(f,mini=false){const c=node("div",mini?"factTile":"factFull");c.append(node("h3","",f.title),evidenceImage(f),node("p","",f.text));if(!mini&&f.obscured)c.append(node("p","minor","자료 속 일부가 가려져 있어. 보이는 내용 외에는 확실한 사실로 취급하지 마."));return c}
 function memoryUI(card,i){const c=node("div","memory");c.append(clickableImage(card.img,"기억 "+(i+1)+" 삽화","memoryImg"));const d=node("div");d.append(node("span","kicker","나의 기억 "+(i+1)),node("h3","memoryTitle",card.title||"목격한 장면"),node("p","memoryText",card.text));c.append(d);return c}
 function storyPanel(compact=false){
  const box=node("div","storyPanel"+(compact?" compact":""));
