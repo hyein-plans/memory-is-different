@@ -24,6 +24,15 @@ h1{font-size:clamp(28px,4vw,46px);line-height:1.26;letter-spacing:-1px;margin:10
 .invite{background:#fffdf7;padding:18px;border-radius:16px;border:1px solid #e0d0bb;margin-top:18px}.shareField{width:100%;border:1px solid #cebaa5;border-radius:11px;background:white;padding:12px;font-size:13px;margin-top:12px}
 dialog{border:1px solid #d6c4b2;border-radius:20px;background:#fffaf1;color:var(--ink);box-shadow:0 24px 80px #382b2740;padding:24px;max-width:min(96vw,450px);width:100%}dialog::backdrop{background:#241d1cc4}.formLabel{display:block;font-weight:800;margin:16px 0 0}.formLabel input{display:block;width:100%;margin-top:7px;border:1px solid #cdbba7;background:white;border-radius:10px;min-height:46px;padding:10px 12px;font-size:16px}.modalActions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:23px}
 #zoom{max-width:min(96vw,1050px);max-height:94vh;overflow:auto;padding:16px;background:#fffaf2}#zoom img{max-height:80vh;width:100%;display:block;object-fit:contain}#zoom .zoomLine{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.storyPanel{background:#fcf5e9;border:1px solid #dfc9b6;border-radius:18px;padding:18px 20px;margin:18px 0}.storyPanel h3{font-size:20px;margin:8px 0}.storyPanel.compact{margin-top:0}.storyPanel.compact .storyPara{font-size:13px}
+.storyPara{margin:9px 0;color:#63574f;line-height:1.9}.rulesPanel{padding:17px 20px;border-radius:18px;background:#f0ebf8;border:1px solid #d8cce8;margin:15px 0}.rulesPanel h3{color:#655587;margin-top:0}.ruleLine{font-size:13px;line-height:1.8;margin:8px 0;color:#675a70}
+.memoryTitle{margin:6px 0 3px;font-size:16px;color:#75648e}.memoryText{font-size:17px;line-height:1.85;font-weight:700}
+.talkTip{background:#f1eaf7;padding:13px 15px;border-left:4px solid #9c88bd;border-radius:8px;font-size:13px;line-height:1.75}
+.evidenceFrame{position:relative;background:#e9e2d5}.evidenceFrame .evidenceBlur,.evidenceBlur{filter:blur(9px) saturate(.73);transform:scale(1.045)}
+.evidenceSeal{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);min-width:65%;background:#fdf6e9ee;color:#6b5949;border:1px dashed #b8a28e;padding:12px 13px;text-align:center;border-radius:10px;line-height:1.5;font-size:12px;font-weight:850;box-shadow:0 2px 15px #392b211a}
+.factTile .evidenceSeal{font-size:10px;padding:7px;min-width:85%}
+#zoom img.evidenceBlur{filter:blur(17px) saturate(.73);transform:none}#zoom:has(img.evidenceBlur)::after{content:"이 기록은 훼손되어 전체 장면을 확인할 수 없어.";display:block;text-align:center;margin-top:12px;background:#f2e8d9;border:1px dashed #b8a28e;border-radius:9px;padding:12px;font-size:13px}
+
 .footer{color:#8f806c;text-align:center;font-size:11px;padding:16px}
 [hidden]{display:none!important}
 @media(max-width:880px){.intro,.layout{grid-template-columns:1fr}.page{padding:13px}.paper{padding:20px}.aside{display:grid;grid-template-columns:1fr 1fr}.bodyContent{min-height:unset}}
@@ -37,12 +46,12 @@ dialog{border:1px solid #d6c4b2;border-radius:20px;background:#fffaf1;color:var(
 <main>
 <section class="paper" id="landing">
  <div class="intro">
-  <div><span class="kicker">THE MEMORY GAME</span><h1>친구들과 기억을<br>맞춰볼래?</h1><p class="lead">어젯밤의 작은 별빛 파티. 모두 자신의 기억을 진실이라고 믿지만, 단 한 사람의 두 기억만 다른 장면과 뒤섞였어. 서로 이야기하면서 그 사람을 찾아봐.</p><img class="mainArt" src="assets/hero/star-candy-party.webp?v=hd2" alt="달빛 아래 별사탕 병과 케이크 상자가 놓인 파티"></div>
+  <div><span class="kicker">THE MEMORY GAME</span><h1>친구들과 기억을<br>맞춰볼래?</h1><p class="lead">어젯밤 정원의 별빛 파티에서 별사탕 병이 사라졌다가 창가에서 발견됐어. 사람들은 같은 밤을 서로 다르게 기억하고 있어. 어떤 말이 진실일까?</p><img class="mainArt" src="assets/hero/star-candy-party.webp?v=hd2" alt="달빛 아래 별사탕 병과 케이크 상자가 놓인 파티"></div>
   <div class="startPanel">
     <span class="kicker">친구들과 시작하기</span><h2>오늘의 파티를 열어볼까?</h2>
     <p class="minor">방장은 새 방을 만들고, 초대받은 친구는 코드를 입력하면 돼.</p>
     <div class="startButtons"><button class="btn primary wide" id="createRoom" type="button">✦ 새 방 만들기</button><button class="btn soft wide" id="enterRoom" type="button">친구에게 받은 코드 입력하기</button></div>
-    <h3>진행 방법</h3><div class="how"><span>① 기억카드 받기</span><span>② 기억 비교</span><span>③ FACT 3개 확인</span><span>④ 기억 주인 지목</span></div>
+    <h3>어떻게 플레이하나요?</h3><p class="minor">각자 기억 2개를 받아. 모두 기억을 사실로 믿지만, 딱 한 사람의 두 기억만 뒤섞여 있어. 무엇을 공개하고 어떻게 말할지는 자유야. 거짓말도 가능해! 마지막에는 기억이 뒤섞인 사람 한 명을 골라줘.</p><div class="how"><span>① 짧은 사건 읽기</span><span>② 목격담 나누기</span><span>③ 가려진 단서 확인</span><span>④ 기억 주인 지목</span></div>
     <p class="minor">3~6명이 참여하는 멀티플레이 베타야. 방장 브라우저를 종료하면 방이 유지되지 않을 수 있어. 일부 모바일 네트워크에선 P2P 연결에 제한이 있어.</p>
   </div>
  </div>
@@ -68,6 +77,6 @@ dialog{border:1px solid #d6c4b2;border-radius:20px;background:#fffaf1;color:var(
 <dialog id="modal" aria-labelledby="dialogTitle"><form id="dialogForm"><span class="kicker">THE MEMORY GAME</span><h2 id="dialogTitle">새 방 만들기</h2><label class="formLabel">내 닉네임<input id="dialogName" maxlength="12" autocomplete="nickname" placeholder="예: 혠쨩" required></label><label class="formLabel" id="joinCodeField">친구에게 받은 8자리 코드<input id="dialogCode" maxlength="8" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="예: 77F759A7"></label><div class="modalActions"><button class="btn soft" type="button" id="dialogCancel">취소</button><button class="btn primary" id="dialogSubmit" type="submit">확인</button></div></form></dialog>
 <dialog id="zoom" aria-label="이미지 확대"><div class="zoomLine"><span id="zoomCaption">기억의 그림</span><button id="zoomClose" class="btn soft" type="button">✕ 닫기</button></div><img id="zoomImg" alt=""></dialog>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
-<script src="./multiplayer-v3.js?v=6"></script>
+<script src="./multiplayer-v3.js?v=7"></script>
 </body>
 </html>
