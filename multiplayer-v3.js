@@ -48,8 +48,8 @@ function saveSession(){
 }
 function clearSession(){try{sessionStorage.removeItem(storeKey(code))}catch(e){}}
 function status(text,kind=""){const box=$("status");box.textContent=text;box.className="status "+kind}
-function showRoom(){ $("landing").hidden=true;$("room").hidden=false;$("mainStatus").hidden=false;$("modal").close?.(); $("roomCode").textContent="방 코드 "+code; }
-function showLanding(){ $("landing").hidden=false;$("room").hidden=true;$("mainStatus").hidden=false }
+function showRoom(){ $("landing").hidden=true;$("room").hidden=false;$("leaveRoom").hidden=false;$("modal").close?.(); $("roomCode").textContent="방 코드 "+code; }
+function showLanding(){ $("landing").hidden=false;$("room").hidden=true;$("leaveRoom").hidden=true }
 function openDialog(mode){
  modalMode=mode;
  $("dialogTitle").textContent=mode==="host"?"새 파티방 만들기":"친구의 파티방 입장하기";
