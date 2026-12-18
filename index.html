@@ -28,10 +28,16 @@ dialog{border:1px solid #d6c4b2;border-radius:20px;background:#fffaf1;color:var(
 .storyPara{margin:9px 0;color:#63574f;line-height:1.9}.rulesPanel{padding:17px 20px;border-radius:18px;background:#f0ebf8;border:1px solid #d8cce8;margin:15px 0}.rulesPanel h3{color:#655587;margin-top:0}.ruleLine{font-size:13px;line-height:1.8;margin:8px 0;color:#675a70}
 .memoryTitle{margin:6px 0 3px;font-size:16px;color:#75648e}.memoryText{font-size:17px;line-height:1.85;font-weight:700}
 .talkTip{background:#f1eaf7;padding:13px 15px;border-left:4px solid #9c88bd;border-radius:8px;font-size:13px;line-height:1.75}
-.evidenceFrame{position:relative;background:#e9e2d5}.evidenceFrame .evidenceBlur,.evidenceBlur{filter:blur(9px) saturate(.73);transform:scale(1.045)}
-.evidenceSeal{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);min-width:65%;background:#fdf6e9ee;color:#6b5949;border:1px dashed #b8a28e;padding:12px 13px;text-align:center;border-radius:10px;line-height:1.5;font-size:12px;font-weight:850;box-shadow:0 2px 15px #392b211a}
+.evidenceFrame{position:relative;background:#e9e2d5}.evidenceFrame .evidenceBlur{filter:saturate(.83);transform:none}
+.evidenceFrame::before{content:"";position:absolute;z-index:1;left:29%;top:14%;height:73%;width:42%;background:#f5eedb90;backdrop-filter:blur(21px);-webkit-backdrop-filter:blur(21px);border:1px solid #dfd0b9a8;transform:rotate(-4deg);box-shadow:0 3px 15px #342d261b;pointer-events:none}
+
+.evidenceSeal{position:absolute;z-index:2;top:50%;left:50%;transform:translate(-50%,-50%);min-width:65%;background:#fdf6e9ee;color:#6b5949;border:1px dashed #b8a28e;padding:12px 13px;text-align:center;border-radius:10px;line-height:1.5;font-size:12px;font-weight:850;box-shadow:0 2px 15px #392b211a}
 .factTile .evidenceSeal{font-size:10px;padding:7px;min-width:85%}
-#zoom img.evidenceBlur{filter:blur(17px) saturate(.73);transform:none}#zoom:has(img.evidenceBlur)::after{content:"이 기록은 훼손되어 전체 장면을 확인할 수 없어.";display:block;text-align:center;margin-top:12px;background:#f2e8d9;border:1px dashed #b8a28e;border-radius:9px;padding:12px;font-size:13px}
+#zoom .zoomImageContainer{position:relative;overflow:hidden;border-radius:10px}
+#zoom img.evidenceBlur{filter:saturate(.83);transform:none}
+#zoomMask{position:absolute;z-index:1;top:14%;left:26%;width:48%;height:72%;transform:rotate(-4deg);border-radius:5px;backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px);background:#f5eedbaf;border:1px dashed #b7a28e;box-shadow:0 8px 30px #3b2c201b;display:grid;place-items:center;padding:15px;text-align:center;font-size:14px;color:#69594b;font-weight:850}
+#zoomMask[hidden]{display:none!important}
+
 
 .footer{color:#8f806c;text-align:center;font-size:11px;padding:16px}
 [hidden]{display:none!important}
@@ -75,8 +81,8 @@ dialog{border:1px solid #d6c4b2;border-radius:20px;background:#fffaf1;color:var(
 <div class="footer">《기억이 달라》 실시간 멀티플레이 베타 · 상대방이 기억을 어떻게 이해했는지 들어봐.</div>
 </div>
 <dialog id="modal" aria-labelledby="dialogTitle"><form id="dialogForm"><span class="kicker">THE MEMORY GAME</span><h2 id="dialogTitle">새 방 만들기</h2><label class="formLabel">내 닉네임<input id="dialogName" maxlength="12" autocomplete="nickname" placeholder="예: 혠쨩" required></label><label class="formLabel" id="joinCodeField">친구에게 받은 8자리 코드<input id="dialogCode" maxlength="8" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="예: 77F759A7"></label><div class="modalActions"><button class="btn soft" type="button" id="dialogCancel">취소</button><button class="btn primary" id="dialogSubmit" type="submit">확인</button></div></form></dialog>
-<dialog id="zoom" aria-label="이미지 확대"><div class="zoomLine"><span id="zoomCaption">기억의 그림</span><button id="zoomClose" class="btn soft" type="button">✕ 닫기</button></div><img id="zoomImg" alt=""></dialog>
+<dialog id="zoom" aria-label="이미지 확대"><div class="zoomLine"><span id="zoomCaption">기억의 그림</span><button id="zoomClose" class="btn soft" type="button">✕ 닫기</button></div><div class="zoomImageContainer"><img id="zoomImg" alt=""><div id="zoomMask" hidden>이 부분은 기록이 훼손되어 확인할 수 없어.</div></div></dialog>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
-<script src="./multiplayer-v3.js?v=7"></script>
+<script src="./multiplayer-v3.js?v=9"></script>
 </body>
 </html>
