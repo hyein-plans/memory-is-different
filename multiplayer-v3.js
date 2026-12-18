@@ -207,7 +207,7 @@ function emit(msg){
 }
 function acceptState(msg){
  if(!validate(msg))return;
- if(msg.type==="reject"){status(msg.message||"입장이 거부됐어.","warn");joining=false;return}
+ if(msg.type==="reject"){rejectJoin(msg.message||"입장할 수 없는 방이야.");return}
  if(msg.type==="cards"&&Array.isArray(msg.cards)&&msg.cards.length===2){myCards=msg.cards;saveSession();render();return}
  if(msg.type==="state"&&msg.state&&knownPhase(msg.state.phase)){
   if(!Array.isArray(msg.state.players)||!msg.state.players.some(p=>p.id===myId))return;
@@ -216,12 +216,24 @@ function acceptState(msg){
   saveSession();render();status("실시간 연결됨 · "+STEPS[state.phase],"good");
  }
 }
+function rejectJoin(reason){
+ disconnecting=true;stopRetry();
+ const old=peer;peer=null;hostConn=null;state=null;
+ try{old?.destroy()}catch(e){}
+ clearSession();disconnecting=false;
+ history.replaceState(null,"",location.pathname);
+ showLanding();$("dialogCode").value=code;openDialog("guest");
+ $("dialogName").value=myName;
+ status(reason+" · 닉네임이나 방 코드를 확인해줘.","warn");
+}
 function stopRetry(){if(retryTimer)clearTimeout(retryTimer);retryTimer=null;if(connectTimeout)clearTimeout(connectTimeout);connectTimeout=null}
 function scheduleReconnect(message){
  if(host||disconnecting)return;
  $("chatText").disabled=true;$("sendChat").disabled=true;
- status(message+" · 자동 재연결 중…","warn");if(retryTimer)return;
- retryAttempts++;const ms=Math.min(8000,800+retryAttempts*600);
+ retryAttempts++;
+ status(retryAttempts>5?"방 "+code+"에 연결하지 못했어. 방장 창이 열려 있는지 코드가 맞는지 확인해줘. 자동으로 다시 시도 중…":message+" · 자동 재연결 중…","warn");
+ if(retryTimer)return;
+ const ms=Math.min(8000,800+retryAttempts*600);
  retryTimer=setTimeout(()=>{
   retryTimer=null;
   if(!peer||peer.destroyed){peer=null;startGuestPeer();return}
