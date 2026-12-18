@@ -6,8 +6,8 @@ const PHASES=["lobby","memory1","talk1","fact1","memory2","talk2","fact2","fact3
 const STEPS={lobby:"대기실",memory1:"기억 1 확인",talk1:"기억 1 비교",fact1:"FACT 01",memory2:"기억 2 확인",talk2:"기억 2 비교",fact2:"FACT 02",fact3:"FACT 03",finalTalk:"최종 대화",vote:"최종 투표",result:"결과"};
 const NEXT={memory1:"talk1",talk1:"fact1",fact1:"memory2",memory2:"talk2",talk2:"fact2",fact2:"fact3",fact3:"finalTalk",finalTalk:"vote"};
 const NEXT_LABEL={memory1:"첫 번째 기억을 서로 비교하는 시간",talk1:"첫 번째 단서 공개 · 파티 사진",fact1:"두 번째 기억 확인",memory2:"두 번째 기억을 서로 비교하는 시간",talk2:"두 번째 단서 공개 · 두 소리",fact2:"세 번째 단서 공개 · 은색 쟁반",fact3:"세 단서를 함께 비교하는 최종 대화",finalTalk:"최종 투표"};
-const ART={jar:"assets/memory/star-candy-jar.webp?v=hd2",cake:"assets/memory/red-ribbon-cake-box.webp?v=hd2",bell:"assets/memory/handbell.webp?v=hd2",glass:"assets/memory/glass-and-spoon.webp?v=hd2",party:"assets/hero/star-candy-party.webp?v=hd2",tray:"assets/memory/silver-tray.webp?v=hd2"};
-const CORRUPTED=[{id:"C1",text:"별사탕 병에는 빨간 리본이 묶여 있었다.",img:ART.jar},{id:"C2",text:"사진을 찍기 전에 종이 두 번 울렸다.",img:ART.bell}];
+const ART={jar:"assets/memory/star-candy-jar.webp?v=hd2",cake:"assets/memory/red-ribbon-cake-box.webp?v=hd2",bell:"assets/memory/handbell.webp?v=hd2",glass:"assets/memory/glass-and-spoon.webp?v=hd2",party:"assets/hero/star-candy-party.webp?v=hd2",tray:"assets/memory/silver-tray.webp?v=hd2",window:"assets/memory/moonlit-window.webp?v=hd2"};
+const CORRUPTED=[{id:"C1",text:"별사탕 병에는 빨간 리본이 묶여 있었다.",img:ART.window},{id:"C2",text:"사진을 찍기 전에 종이 두 번 울렸다.",img:ART.bell}];
 const NORMAL=[
 {id:"N1",text:"케이크 상자에는 빨간 리본이 묶여 있었다.",img:ART.cake},
 {id:"N2",text:"별사탕 병은 은색 쟁반 위에 놓여 있었다.",img:ART.jar},
@@ -137,7 +137,7 @@ function render(){
   if(host){const b=button("게임 시작 · "+total+"명",()=>emit({type:"start"}));b.disabled=total<3||total>6||state.players.some(p=>p.online===false);actions.append(b)}
  }else if(phase==="memory1"||phase==="memory2"){
   const second=phase==="memory2";
-  section(second?"MEMORY 02":"MEMORY 01",second?"두 번째 기억을 확인해":"첫 번째 기억이 도착했어","그림을 눌러 크게 볼 수 있어. 어떤 기억이 뒤섞였는지는 아직 아무도 몰라.");
+  section(second?"MEMORY 02":"MEMORY 01",second?"두 번째 기억을 확인해":"첫 번째 기억이 도착했어","그림은 기억을 떠올리기 위한 삽화야. 정확한 내용은 카드의 문장으로 비교해. 이미지를 누르면 크게 볼 수 있어.");
   const cards=second?myCards.slice(0,2):myCards.slice(0,1);cards.forEach((card,i)=>body.append(memoryUI(card,i)));
   if(!cards.length)body.append(node("p","minor","비밀 카드를 불러오는 중이야. 연결 상태를 확인해줘."));
   const b=button((state.ready||[]).includes(myId)?"✅ 기억 확인 완료":"기억 확인 완료",()=>emit({type:"ready"}));
