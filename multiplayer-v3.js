@@ -1,7 +1,7 @@
 "use strict";
 (()=>{
 const $=id=>document.getElementById(id);
-const VERSION="v3";
+const VERSION="v4";
 const PHASES=["lobby","memory1","talk1","fact1","memory2","talk2","fact2","fact3","finalTalk","vote","result"];
 const STEPS={lobby:"대기실",memory1:"기억 1 확인",talk1:"기억 1 비교",fact1:"FACT 01",memory2:"기억 2 확인",talk2:"기억 2 비교",fact2:"FACT 02",fact3:"FACT 03",finalTalk:"최종 대화",vote:"최종 투표",result:"결과"};
 const NEXT={memory1:"talk1",talk1:"fact1",fact1:"memory2",memory2:"talk2",talk2:"fact2",fact2:"fact3",fact3:"finalTalk",finalTalk:"vote"};
@@ -86,7 +86,7 @@ function renderNotice(){const bar=$("notice");if(!state||state.phase==="lobby"){
  if(state.phase==="result"){bar.textContent="🎉 모두의 기억을 비교했어. 방장이 새 판을 시작할 수 있어.";return}
  const ready=state.ready||[];
  const total=state.players?.length||0;
- if(state.phase==="vote"){const submitted=(state.voted||[]).length;bar.textContent=(state.voted||[]).includes(myId)?"✅ 투표 완료! 다른 참가자 "+(total-submitted)+"명을 기다리고 있어.":"최종 투표 중 · "+submitted+"/"+total+"명 투표 완료. 한 명을 골라 확정해줘.";return}
+ if(state.phase==="vote"){const voteIds=state.voted||Object.keys(state.votes||{});const submitted=voteIds.length;bar.textContent=voteIds.includes(myId)?"✅ 투표 완료! 다른 참가자 "+(total-submitted)+"명을 기다리고 있어.":"최종 투표 중 · "+submitted+"/"+total+"명 투표 완료. 한 명을 골라 확정해줘.";return}
  const label=NEXT_LABEL[state.phase]||"다음 단계";
  const remaining=state.players.filter(p=>!ready.includes(p.id));
  const mine=ready.includes(myId);
@@ -224,9 +224,10 @@ function render(){
  }
  if(host&&phase!=="lobby"&&phase!=="result")actions.append(button("판 중단 · 대기실로",()=>{if(confirm("진행 중인 판을 중단하고 대기실로 돌아갈까?"))emit({type:"lobby"})},"soft"));
 }
-function validate(msg){try{return msg&&typeof msg==="object"&&JSON.stringify(msg).length<=2000}catch(e){return false}}
+function validate(msg){try{return Boolean(msg&&typeof msg==="object"&&JSON.stringify(msg).length<=64000)}catch(e){return false}}
+function validateCommand(msg){try{return validate(msg)&&JSON.stringify(msg).length<=2000}catch(e){return false}}
 function handleCommand(id,msg){
- if(!host||!state||!validate(msg))return;
+ if(!host||!state||!validateCommand(msg))return;
  const p=state.players.find(p=>p.id===id);if(!p)return;
  const phase=state.phase;
  if(msg.type==="start"&&id===state.hostId&&phase==="lobby"&&state.players.length>=3&&state.players.length<=6&&state.players.every(p=>p.online!==false)){deal();changePhase("memory1");return}
@@ -375,7 +376,7 @@ function createRestoredPeer(){
 function attachHost(c){
  c.on("open",()=>{});
  c.on("data",msg=>{
-  if(!validate(msg))return;
+  if(!validateCommand(msg))return;
   const existing=state.players.find(p=>p.id===msg.token);
   if(!c._playerToken){
    if(msg.type!=="hello")return;
