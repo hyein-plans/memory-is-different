@@ -47,7 +47,7 @@ button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allow
             <button id="create" class="btn primary">새 방 만들기</button>
             <button id="join" class="btn soft">코드로 입장하기</button>
           </div>
-          <p class="muted">방장은 3~6명이 모이면 게임을 시작할 수 있어. 참가자들은 링크 또는 방 코드로 입장하면 돼.</p>
+          <p class="muted">방장은 3~6명이 모이면 시작할 수 있어. <b>방장이 방을 만든 화면을 닫거나 다른 페이지로 이동하면 기존 방 코드는 작동하지 않아.</b> 참여자는 초대 링크나 코드를 이용해 입장해줘.</p>
         </div>
         <div class="card" id="how">
           <strong>게임 방법 · 3~6명</strong>
@@ -111,7 +111,7 @@ const NORMAL=[
  {id:"N10",text:"파티 조명이 잠깐 보랏빛으로 어두워졌다.",img:ART.party}
 ];
 const phaseName={lobby:"대기실",memory1:"첫 번째 기억",talk1:"ROUND 1 · 기억 비교",fact1:"FACT 01 · 파티 사진",memory2:"두 번째 기억",talk2:"ROUND 2 · 기억 비교",fact2:"FACT 02 · 파티 소리",finalTalk:"마지막 대화",vote:"최종 지목",result:"사건의 진실"};
-let peer=null,conn=null,host=false,roomCode="",myId="",myName="",state=null,myCards=[],myVote=null,peers=new Map(),nudgeTimer=null;
+let peer=null,conn=null,host=false,roomCode="",myId="",myName="",state=null,myCards=[],myVote=null,peers=new Map(),nudgeTimer=null,connectionTimer=null,connectGeneration=0;
 const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,"0")).join("");
 function setStatus(s,kind=""){const el=$("status");el.className="status "+kind;el.textContent=s;}
 function cleanName(v){return String(v||"").trim().replace(/[\u0000-\u001f<>]/g,"").slice(0,12)}
@@ -228,10 +228,32 @@ function handleServerMessage(message){
    if(!document.hidden)setStatus("실시간 연결됨 · "+phaseName[state.phase],"good");
  }
 }
-function closeRoomNotice(){setStatus("연결이 끊겼어. 방장이 종료했거나 네트워크가 바뀌었을 수 있어. 새로고침 후 방에 다시 입장해줘.","warn");$("controls").innerHTML="";$("chatText").disabled=true;$("chatSend").disabled=true}
+function closeRoomNotice(){clearTimeout(connectionTimer);setStatus("방장과 연결이 끊겼어. 방장이 브라우저를 닫았거나 네트워크가 바뀌었을 수 있어. 이 페이지를 새로고침하고 다시 입장해줘.","warn");$("controls").innerHTML="";$("chatText").disabled=true;$("chatSend").disabled=true}
+function resetFailedJoin(message){
+ clearTimeout(connectionTimer);connectionTimer=null;
+ if(state)return;
+ setStatus(message,"warn");$("create").disabled=false;$("join").disabled=false;
+ const old=peer;peer=null;conn=null;
+ try{old?.destroy()}catch(e){}
+}
 function attachGuest(c){
- c.on("open",()=>{conn=c;send(c,{type:"hello",name:myName});setStatus("방장과 연결됐어. 입장 확인 중…")});
- c.on("data",handleServerMessage);c.on("close",closeRoomNotice);c.on("error",()=>setStatus("방장과 통신하지 못했어. 다른 네트워크에서도 시도해봐.","warn"));
+ conn=c;
+ c.on("open",()=>{
+  clearTimeout(connectionTimer);
+  send(c,{type:"hello",name:myName});
+  setStatus("방장과 연결됐어. 입장 확인 중…");
+  connectionTimer=setTimeout(()=>{if(!state)resetFailedJoin("방장과 연결은 됐지만 입장 승인이 오지 않았어. 방장이 대기실을 열어둔 상태인지 확인해줘.")},10000)
+ });
+ c.on("data",msg=>{
+  if(msg?.type==="reject"){
+   resetFailedJoin(msg.message||"이 방에 들어갈 수 없어.");
+   return;
+  }
+  if(msg?.type==="state")clearTimeout(connectionTimer);
+  handleServerMessage(msg);
+ });
+ c.on("close",()=>{if(!state)resetFailedJoin("방장과의 연결이 닫혔어. 방장이 대기실 화면을 켜둔 상태인지 확인해줘.");else closeRoomNotice()});
+ c.on("error",err=>{if(!state)resetFailedJoin("방장에게 연결할 수 없어 ("+(err?.type||"network")+"). 방장 창을 열어두고 다시 시도해줘.");else closeRoomNotice()});
 }
 function attachHost(c){
  if(state.phase!=="lobby"){send(c,{type:"reject",message:"이미 게임이 시작된 방이야."});setTimeout(()=>c.close(),100);return}
@@ -260,8 +282,17 @@ function attachHost(c){
  c.on("error",()=>{setStatus("일부 참가자 연결에 문제가 생겼어.","warn")});
 }
 function configurePeer(p){
- p.on("error",err=>{console.warn("peer error",err);const detail=err?.type==="unavailable-id"?"같은 코드의 방이 이미 있어. 다른 방을 만들어줘.":"실시간 연결 서버에 접속하지 못했어. 네트워크를 확인해줘.";setStatus(detail,"warn");$("create").disabled=false;$("join").disabled=false;});
- p.on("disconnected",()=>{setStatus("연결 서버가 잠시 끊겼어. 연결을 확인해줘.","warn");try{p.reconnect()}catch(e){}});
+ p.on("error",err=>{
+  console.warn("peer error",err);
+  const kind=err?.type||"unknown";
+  if(!host&&["peer-unavailable","network","socket-error","server-error"].includes(kind)&&!state){
+    resetFailedJoin(kind==="peer-unavailable"?"현재 코드의 방을 찾지 못했어. 방장이 방 화면을 켜둔 상태인지, 코드가 맞는지 확인해줘. ("+roomCode+")":"연결에 실패했어 ("+kind+"). 다른 네트워크에서도 시도해봐.");
+    return;
+  }
+  const detail=kind==="unavailable-id"?"이미 사용 중인 코드야. 방장이 페이지를 새로고침하고 새 방을 만들어줘.":"실시간 연결 오류 ("+kind+"). 네트워크 또는 방장 연결 상태를 확인해줘.";
+  setStatus(detail,"warn");$("create").disabled=false;$("join").disabled=false;
+ });
+ p.on("disconnected",()=>{setStatus("연결 서버가 잠시 끊겼어. 연결을 다시 시도할게.","warn");try{p.reconnect()}catch(e){}});
 }
 function nameFromInput(){const name=cleanName($("name").value);if(!name){setStatus("닉네임을 먼저 입력해줘.","warn");$("name").focus();return null}return name}
 function launchHosting(){
@@ -270,8 +301,9 @@ function launchHosting(){
  const name=nameFromInput();if(!name)return;
  myName=name;host=true;roomCode=newCode();myId=peerKey(roomCode);
  peer=new Peer(myId);configurePeer(peer);$("create").disabled=true;$("join").disabled=true;setStatus("새 방을 만들고 있어…");
+ connectionTimer=setTimeout(()=>{if(!state){setStatus("방 생성에 시간이 오래 걸려. 실시간 연결 서버 상태를 확인하거나 새로고침해서 다시 시도해줘.","warn")}},15000);
  peer.on("open",id=>{
-   myId=id;state={phase:"lobby",hostId:id,players:[{id,name:myName}],ready:[],votes:{},chat:[],result:null,dealt:{}};
+   clearTimeout(connectionTimer);myId=id;state={phase:"lobby",hostId:id,players:[{id,name:myName}],ready:[],votes:{},chat:[],result:null,dealt:{}};
    peer.on("connection",c=>{if(state.phase!=="lobby"){c.on("open",()=>{send(c,{type:"reject",message:"이미 진행 중인 방이야."});setTimeout(()=>c.close(),150)});return}attachHost(c)});
    history.replaceState(null,"",location.pathname+"?room="+roomCode);
    setStatus("방이 만들어졌어! 링크를 친구에게 보내줘.","good");render()
@@ -283,7 +315,14 @@ function launchJoining(){
  const name=nameFromInput();if(!name)return;const code=safeCode($("code").value);if(!/^[A-F0-9]{8}$/.test(code)){setStatus("8자리 방 코드를 입력해줘.","warn");$("code").focus();return}
  myName=name;roomCode=code;peer=new Peer();configurePeer(peer);
  $("create").disabled=true;$("join").disabled=true;setStatus("방을 찾는 중…");
- peer.on("open",id=>{myId=id;const c=peer.connect(peerKey(code),{reliable:true});attachGuest(c);const timeout=setTimeout(()=>{if(!state)setStatus("방장과 연결되지 않았어. 방장이 사이트를 켜뒀는지 확인해줘.","warn")},12000);c.on("open",()=>clearTimeout(timeout))});
+ peer.on("open",id=>{
+  myId=id;
+  const c=peer.connect(peerKey(code),{reliable:true});
+  attachGuest(c);
+  connectionTimer=setTimeout(()=>{
+   if(!state)resetFailedJoin("방장에게 연결하지 못했어. 코드 "+code+"의 방장 브라우저가 열린 상태인지 확인해줘. 다른 브라우저나 모바일 데이터로 다시 시도해도 좋아.");
+  },15000);
+ });
 }
 $("create").addEventListener("click",launchHosting);$("join").addEventListener("click",launchJoining);
 $("chatForm").addEventListener("submit",e=>{e.preventDefault();const v=cleanText($("chatText").value);if(!v||!canChat())return;emit({type:"chat",text:v});$("chatText").value=""});
